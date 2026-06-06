@@ -1,7 +1,34 @@
 # Laika — HOIV Vienna Voice Concierge
 
-Browser-based voice concierge powered by ElevenLabs Conversational AI.  
-Guides HOIV visitors to their destinations, updates YoDeck signage, and queues Go2 robot navigation goals.
+AI-powered voice concierge for HOIV Vienna. A visitor rings the bell, speaks to Laika, and the 4K signage screen updates in under 150 ms — no receptionist needed.
+
+Built at START Hack Vienna 2026 for the HOIV Robo Dog track.
+
+## Architecture
+
+```
+Visitor speaks
+     │
+     ▼
+ElevenLabs Conversational AI (Laika agent)
+     │  tool calls (navigate_to, register_guest, check_person, show_event)
+     ▼
+FastAPI backend  ──► fuzzy match (hoiv_directory.json)
+     │               ──► in-memory guest registry
+     │
+     ▼  WebSocket broadcast (<150 ms)
+Signage screen (teammate's laptop, kiosk mode)
+     │
+     ▼  background task
+Go2 Foxglove WS navigation goal
+```
+
+## Two-screen setup
+
+| Screen | URL | Purpose |
+|---|---|---|
+| Doorbell (your laptop) | `http://localhost:8000/static/index.html?view=doorbell` | Microphone + ElevenLabs voice UI |
+| Signage (teammate's laptop) | `http://<your-ip>:8000/static/index.html?view=signage` | 4K destination display |
 
 ## Quick Start
 
@@ -13,46 +40,65 @@ pip install -r requirements.txt
 ### 2. Configure
 ```bash
 cp .env.example .env
-# Fill in ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID, YODECK_API_KEY, YODECK_SCREEN_ID
+# Required: ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID
+# Optional: GO2_WS_URL (ws://<robot-ip>:8765)
 ```
 
-### 3. Expose the backend (required for ElevenLabs webhook)
+### 3. Expose backend for ElevenLabs webhooks
 ```bash
 ngrok http 8000
 ```
 
-### 4. Configure the ElevenLabs agent
+### 4. Configure ElevenLabs agent
 - Create agent at https://elevenlabs.io/app/conversational-ai
-- Paste the prompt from `backend/agent_prompt.py`
-- Add server tool `navigate_to` → POST `https://<ngrok-url>/webhook/navigate`
-- Parameter: `destination_query` (string)
-- Copy the Agent ID into `.env`
+- Paste the system prompt from `backend/agent_prompt.py`
+- Register these server tools (all POST, body is JSON):
+
+| Tool | Endpoint | Parameters |
+|---|---|---|
+| `navigate_to` | `POST /webhook/navigate` | `destination_query: string` |
+| `register_guest` | `POST /webhook/register-guest` | `guest_name: string`, `visitor_type: string` |
+| `check_person` | `POST /webhook/check-person` | `person_name: string` |
+| `show_event` | `POST /webhook/show-event` | `event_query: string` |
+
+- Copy the Agent ID into `.env` as `ELEVENLABS_AGENT_ID`
 
 ### 5. Run
 ```bash
-uvicorn backend.main:app --reload --port 8000
+uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
-Open `frontend/index.html` in Chrome. Click 🔔 and speak.
 
-## Architecture
+Open doorbell screen on your laptop, signage screen on teammate's laptop. Click 🔔 and speak.
 
-```
-Browser → ElevenLabs WebSocket (audio) → navigate_to webhook → FastAPI
-                                                                    ├── fuzzy match (hoiv_directory.json)
-                                                                    ├── YoDeck screen update
-                                                                    └── Go2 Foxglove WS goal
-```
+## Latency
+
+End-to-end ring-to-display target: **< 500 ms**
+
+| Leg | Typical |
+|---|---|
+| ElevenLabs STT + intent | ~300 ms |
+| Fuzzy match | < 5 ms |
+| WebSocket broadcast | < 5 ms (LAN) |
+| Browser DOM update | < 16 ms |
+
+Latency of the last update is shown live on the signage screen.
+
+## Go2 Integration
+
+Set `GO2_WS_URL=ws://<robot-ip>:8765` when on the robot's Wi-Fi.
+Navigation goals use the Foxglove WebSocket bridge with CDR-encoded `geometry_msgs/PoseStamped`.
+When `GO2_WS_URL` is unset the goal is logged only (stub mode).
 
 ## Tests
 ```bash
 pytest -v
 ```
 
-## Go2 Integration
-Set `GO2_WS_URL=ws://<robot-ip>:8765` when on the robot's WiFi.  
-The navigation goal uses the Foxglove WebSocket bridge with CDR-encoded `geometry_msgs/PoseStamped`.
+## Tech Stack
 
-## YoDeck Note
-Verify the exact API endpoint and payload shape from https://app.yodeck.com/api-docs/#tag/Screens  
-with your credentials. The `PATCH /screen/{id}/` implementation in `backend/yodeck.py` may need  
-adjustment depending on how YoDeck exposes screen content updates.
+- **Voice AI** — ElevenLabs Conversational AI (Laika agent, v3 audio tags)
+- **Backend** — FastAPI + WebSocket push
+- **Directory matching** — rapidfuzz fuzzy search over rooms / people / events
+- **Guest memory** — in-memory registry (Redis-ready interface)
+- **Frontend** — Vanilla JS, Canvas LiDAR map, ElevenLabs WebSocket audio
+- **Robot** — Unitree Go2 via Foxglove WebSocket bridge (stub when offline)
