@@ -235,9 +235,20 @@ async def get_events():
                     seen.add(link)
                     idx = html.find(link)
                     snip = html[max(0, idx - 1500):idx + 1500]
-                    date = (re.search(r'(\d{2}\s*-\s*[A-Za-z]{3})', snip) or type('', (), {'group': lambda s, n: 'Upcoming'})()).group(1)
-                    tstr = (re.search(r'(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})', snip) or type('', (), {'group': lambda s, n: 'TBA'})()).group(1)
-                    events.append({"title": title, "date": date, "time": tstr, "link": link, "status": "Upcoming"})
+                    date_m = re.search(r'(\d{2}\s*-\s*[A-Za-z]{3})', snip)
+                    time_m = re.search(r'(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})', snip)
+                    desc_m = re.search(r'</h4>\s*<p[^>]*>([^<]+)</p>', snip) or re.search(r'<div[^>]*class="[^"]*desc[^"]*"[^>]*>([^<]+)</div>', snip)
+                    img_m  = re.search(r'<img[^>]*src="(https?://[^"]+)"', snip)
+                    desc = (desc_m.group(1).strip()[:150] if desc_m else "")
+                    events.append({
+                        "title":    title,
+                        "date":     date_m.group(1) if date_m else "Upcoming",
+                        "time":     time_m.group(1) if time_m else "TBA",
+                        "link":     link,
+                        "status":   "Upcoming",
+                        "description": desc,
+                        "imageUrl": img_m.group(1) if img_m else "",
+                    })
     except Exception as e:
         logger.error("Live events fetch failed: %s", e)
 
