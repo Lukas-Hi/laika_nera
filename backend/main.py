@@ -1,12 +1,18 @@
+import json
 import logging
 import os
+import re
+import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI
+from fastapi import BackgroundTasks, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend.directory import Directory, MatchResult
@@ -25,14 +31,81 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+_FRONTEND = Path(__file__).parent.parent / "frontend"
+app.mount("/static", StaticFiles(directory=str(_FRONTEND)), name="static")
+
 _directory = Directory("hoiv_directory.json")
 _current_destination: Optional[dict] = None
 _last_update: Optional[str] = None
+_last_latency_ms: Optional[float] = None
+_guest_registry: dict[str, dict] = {}   # name_lower → {visitor_type, last_seen}
+_ws_clients: list[WebSocket] = []
 
+_VISITOR_DESTINATIONS: dict[str, str] = {
+    "hackathon": "Pitch Stage",
+    "investor":  "Board Room",
+    "speaker":   "Pitch Stage",
+    "member":    "Coworking Zone A",
+    "partner":   "Founders Lounge",
+}
+
+
+# ── Pydantic models ──────────────────────────────────────────────────────────
 
 class NavigateRequest(BaseModel):
     destination_query: str
 
+class RegisterGuestRequest(BaseModel):
+    guest_name: str
+    visitor_type: str   # hackathon | investor | speaker | member | partner | guest
+
+class CheckPersonRequest(BaseModel):
+    person_name: str
+
+class ShowEventRequest(BaseModel):
+    event_query: str
+
+
+# ── Display WebSocket ─────────────────────────────────────────────────────────
+
+@app.get("/display")
+async def display_page():
+    return FileResponse(str(_FRONTEND / "display.html"))
+
+
+@app.websocket("/ws/display")
+async def display_ws(ws: WebSocket):
+    await ws.accept()
+    _ws_clients.append(ws)
+    # Send current state immediately so screen is never blank on (re)connect
+    if _current_destination:
+        try:
+            await ws.send_text(json.dumps(_current_destination))
+        except Exception:
+            pass
+    try:
+        while True:
+            await ws.receive_text()   # keep-alive pings from client
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if ws in _ws_clients:
+            _ws_clients.remove(ws)
+
+
+async def _broadcast(payload: dict) -> None:
+    dead: list[WebSocket] = []
+    for ws in list(_ws_clients):
+        try:
+            await ws.send_text(json.dumps(payload))
+        except Exception:
+            dead.append(ws)
+    for ws in dead:
+        if ws in _ws_clients:
+            _ws_clients.remove(ws)
+
+
+# ── ElevenLabs session ────────────────────────────────────────────────────────
 
 @app.post("/api/v1/start-session")
 async def start_session():
@@ -45,42 +118,135 @@ async def start_session():
             headers={"xi-api-key": api_key},
         )
         resp.raise_for_status()
-        return {"signed_url": resp.json()["signed_url"]}
+    return {"signed_url": resp.json()["signed_url"]}
 
+
+# ── Tool webhooks ─────────────────────────────────────────────────────────────
 
 @app.post("/webhook/navigate")
 async def webhook_navigate(req: NavigateRequest, background_tasks: BackgroundTasks):
-    global _current_destination, _last_update
+    global _current_destination, _last_update, _last_latency_ms
+    t0 = time.monotonic()
 
     match = _directory.fuzzy_match(req.destination_query)
     if match is None:
         return {"matched": False}
 
-    _current_destination = {
-        "id": match.id,
-        "name": match.name,
-        "floor": match.floor,
+    payload = {
+        "id":          match.id,
+        "name":        match.name,
+        "floor":       match.floor,
         "description": match.description,
-        "type": match.type,
+        "type":        match.type,
     }
+    _current_destination = payload
     _last_update = datetime.now(timezone.utc).isoformat()
+
+    latency_ms = round((time.monotonic() - t0) * 1000, 1)
+    _last_latency_ms = latency_ms
+
+    await _broadcast({**payload, "latency_ms": latency_ms})
 
     background_tasks.add_task(send_to_screen, match)
     background_tasks.add_task(send_navigation_goal, match)
 
     return {
-        "matched": True,
-        "id": match.id,
-        "name": match.name,
-        "floor": match.floor,
-        "description": match.description,
-        "x": match.x,
-        "y": match.y,
+        "matched":     True,
+        "latency_ms":  latency_ms,
+        **payload,
+        "x":   match.x,
+        "y":   match.y,
         "yaw": match.yaw,
-        "type": match.type,
     }
 
 
+@app.post("/webhook/register-guest")
+async def webhook_register_guest(req: RegisterGuestRequest):
+    name = req.guest_name.strip().title()
+    vtype = req.visitor_type.lower()
+    _guest_registry[name.lower()] = {
+        "visitor_type": vtype,
+        "last_seen": datetime.now(timezone.utc).isoformat(),
+    }
+    suggested = _VISITOR_DESTINATIONS.get(vtype, "Founders Lounge")
+    return {
+        "registered":          True,
+        "guest_name":          name,
+        "visitor_type":        vtype,
+        "suggested_destination": suggested,
+    }
+
+
+@app.post("/webhook/check-person")
+async def webhook_check_person(req: CheckPersonRequest):
+    match = _directory.fuzzy_match(req.person_name)
+    if match is None:
+        return {"found": False}
+    return {
+        "found":      True,
+        "name":       match.name,
+        "floor":      match.floor,
+        "room":       match.description,
+        "checked_in": True,
+    }
+
+
+@app.post("/webhook/show-event")
+async def webhook_show_event(req: ShowEventRequest):
+    match = _directory.fuzzy_match(req.event_query)
+    if match is None:
+        return {"found": False}
+    return {
+        "found":       True,
+        "name":        match.name,
+        "floor":       match.floor,
+        "description": match.description,
+    }
+
+
+# ── Status / data endpoints ───────────────────────────────────────────────────
+
 @app.get("/api/v1/status")
 async def get_status():
-    return {"destination": _current_destination, "last_update": _last_update}
+    return {
+        "destination": _current_destination,
+        "last_update": _last_update,
+        "latency_ms":  _last_latency_ms,
+    }
+
+
+@app.get("/api/v1/events")
+async def get_events():
+    events = []
+    try:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get("https://homeofinnovationx.com/events/", headers=headers)
+            if resp.status_code == 200:
+                html = resp.text
+                pattern = r'href="(https://www\.eventbrite\.com/e/[^"]+)"[^>]*>\s*([^<]+?)\s*</a>'
+                seen: set[str] = set()
+                for link, title in re.findall(pattern, html):
+                    title = re.sub(r'\s+', ' ', title).strip()
+                    if not title or title.lower() in {"register", "view details", "eventbrite"}:
+                        continue
+                    if link in seen:
+                        continue
+                    seen.add(link)
+                    idx = html.find(link)
+                    snip = html[max(0, idx - 1500):idx + 1500]
+                    date = (re.search(r'(\d{2}\s*-\s*[A-Za-z]{3})', snip) or type('', (), {'group': lambda s, n: 'Upcoming'})()).group(1)
+                    tstr = (re.search(r'(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})', snip) or type('', (), {'group': lambda s, n: 'TBA'})()).group(1)
+                    events.append({"title": title, "date": date, "time": tstr, "link": link, "status": "Upcoming"})
+    except Exception as e:
+        logger.error("Live events fetch failed: %s", e)
+
+    if not events:
+        cache = Path(__file__).parent / "cached_events.json"
+        if cache.exists():
+            try:
+                events = json.loads(cache.read_text())
+            except Exception:
+                pass
+
+    return {"events": events}
