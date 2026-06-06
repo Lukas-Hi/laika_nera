@@ -1,20 +1,23 @@
+import asyncio
 import json
 import logging
 import os
 import re
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import BackgroundTasks, FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from backend import firecrawl_service
 from backend.directory import Directory, MatchResult
 from backend.go2_client import send_navigation_goal
 from backend.yodeck import send_to_screen
@@ -23,7 +26,24 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Laika Voice Concierge")
+
+@asynccontextmanager
+async def lifespan(app_: FastAPI):
+    base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+    webhook_url = f"{base}/webhook/firecrawl-monitor" if base else ""
+    if not base:
+        logger.info(
+            "PUBLIC_BASE_URL not set — monitor created without webhook. "
+            "Set PUBLIC_BASE_URL (e.g. ngrok URL) to receive change events."
+        )
+    # Run in thread pool — CLI subprocess, don't block event loop
+    asyncio.get_event_loop().run_in_executor(
+        None, firecrawl_service.setup_monitor, webhook_url
+    )
+    yield
+
+
+app = FastAPI(title="Laika Voice Concierge", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -64,6 +84,9 @@ class CheckPersonRequest(BaseModel):
 
 class ShowEventRequest(BaseModel):
     event_query: str
+
+class WebSearchRequest(BaseModel):
+    query: str
 
 
 # ── Display WebSocket ─────────────────────────────────────────────────────────
@@ -204,6 +227,44 @@ async def webhook_show_event(req: ShowEventRequest):
     }
 
 
+# ── Firecrawl tool webhook ────────────────────────────────────────────────────
+
+@app.post("/webhook/web-search")
+async def webhook_web_search(req: WebSearchRequest):
+    """ElevenLabs tool: Laika searches the web for anything not in the directory."""
+    results = await firecrawl_service.search(req.query, limit=3)
+    if not results:
+        return {"found": False, "answer": "I couldn't find anything. Try asking at the front desk."}
+    # Combine top snippets into a single voice-friendly answer
+    parts = [r["description"] or r["title"] for r in results if r.get("description") or r.get("title")]
+    answer = " — ".join(parts[:2]).strip()
+    if not answer:
+        answer = results[0].get("url", "")
+    return {"found": True, "answer": answer[:300], "results": results}
+
+
+# ── Firecrawl monitor webhook ─────────────────────────────────────────────────
+
+@app.post("/webhook/firecrawl-monitor")
+async def webhook_firecrawl_monitor(request: Request):
+    """Receives Firecrawl monitor change events and reloads the directory."""
+    global _directory
+    try:
+        body: Any = await request.json()
+    except Exception:
+        body = {}
+    logger.info("Firecrawl monitor event: %s", json.dumps(body)[:500])
+
+    # Reload directory from disk so any manual edits are picked up too
+    try:
+        _directory = Directory("hoiv_directory.json")
+        logger.info("Directory reloaded after monitor event")
+    except Exception as e:
+        logger.error("Directory reload failed: %s", e)
+
+    return {"received": True}
+
+
 # ── Status / data endpoints ───────────────────────────────────────────────────
 
 @app.get("/api/v1/status")
@@ -261,3 +322,47 @@ async def get_events():
                 pass
 
     return {"events": events}
+
+
+@app.post("/api/v1/refresh-directory")
+async def refresh_directory():
+    """Manually re-scrape hackathon pages and reload the in-memory directory."""
+    global _directory
+    results: list[dict] = []
+    pages = [
+        "https://wild-thrill-770.notion.site/start-hackathon-guide",
+        "https://wild-thrill-770.notion.site/Schedule-6bc048d2febc8300a862819eee4a6fd2",
+        "https://wild-thrill-770.notion.site/Activities-Experience-Area-a2a048d2febc830589148134d56a7335",
+    ]
+    for url in pages:
+        md = await firecrawl_service.scrape(url)
+        results.append({"url": url, "chars": len(md), "ok": bool(md)})
+        logger.info("Scraped %s → %d chars", url, len(md))
+
+    # Reload directory JSON (operator may have updated it based on new info)
+    try:
+        _directory = Directory("hoiv_directory.json")
+    except Exception as e:
+        logger.error("Directory reload failed: %s", e)
+
+    return {
+        "refreshed": True,
+        "firecrawl_available": firecrawl_service.available(),
+        "pages": results,
+    }
+
+
+@app.get("/api/v1/monitor")
+async def get_monitor_status():
+    """Return Firecrawl monitor status."""
+    mid = firecrawl_service.get_monitor_id()
+    return {
+        "monitor_id":          mid,
+        "firecrawl_available": firecrawl_service.available(),
+        "webhook_configured":  bool(os.environ.get("PUBLIC_BASE_URL")),
+        "watched_pages": [
+            "https://wild-thrill-770.notion.site/start-hackathon-guide",
+            "https://wild-thrill-770.notion.site/Schedule-6bc048d2febc8300a862819eee4a6fd2",
+            "https://wild-thrill-770.notion.site/Activities-Experience-Area-a2a048d2febc830589148134d56a7335",
+        ],
+    }

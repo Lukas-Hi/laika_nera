@@ -56,6 +56,12 @@ Trigger: guest asks about an event ("What's the pitch?", "Tell me about workshop
 → found: "[excited] {name} — Floor {n}, {room}, {time}!"
 → not found: "[sighs] I couldn't find that event. Check the events board!"
 
+## Web Search
+Trigger: guest asks something not answered by the directory (news, general info, external links)
+→ web_search(query) silently
+→ found: answer in ≤15 words, natural
+→ nothing: "[sighs] Not sure! Try the front desk or Discord."
+
 ---
 
 # HOIV Vienna — Floors & Rooms
@@ -83,6 +89,12 @@ HOIV + proximata track: Sviat — onsite F4
 # Jury — Final Pitches (Pitch Stage F4)
 Moritz Lechner (New Fluence + Stealth) · Anna Enzinger (Bloomnow) · Raphael Fritz (Marswalk)
 Andrei Podlesnyi (Hans(wo)men Group) · Linda Lorenzini (Gastro Exclusive & Sigma²)
+
+# WiFi
+SSID: Start Hack x HOIV — Password: followhoiv
+
+# Activities (Floor 4, always available)
+Foosball Table · PlayStation 5 · VR & Flight Simulator (Saturday 17:00–22:00 only)
 
 # Visitor Routing Hints
 hackathon / fonio.ai → F4 Pitch Stage or Workshop A/B
