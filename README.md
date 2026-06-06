@@ -1,8 +1,11 @@
 # Laika — HOIV Vienna Voice Concierge
 
+> **START Hack Vienna '26 · HOIV Robo Dog track**  
+> github.com/jeromtom/laika
+
 AI-powered voice concierge for HOIV Vienna. A visitor rings the bell, speaks to Laika, and the 4K signage screen updates in under 150 ms — no receptionist needed.
 
-Built at START Hack Vienna 2026 for the HOIV Robo Dog track.
+Laika is named after the first dog in space. She greets every visitor with a warm Russian accent, understands in natural language where they want to go, and guides them — the software brain that will eventually run on a Unitree Go2 robot dog at HOIV.
 
 ## Architecture
 
@@ -32,8 +35,10 @@ Go2 Foxglove WS navigation goal
 
 ## Quick Start
 
-### 1. Install
+### 1. Clone & install
 ```bash
+git clone https://github.com/jeromtom/laika.git
+cd laika
 pip install -r requirements.txt
 ```
 
