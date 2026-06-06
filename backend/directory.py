@@ -1,6 +1,7 @@
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from rapidfuzz import fuzz, process
 
@@ -15,6 +16,7 @@ class MatchResult:
     yaw: float
     description: str
     type: str  # "room" | "person" | "event"
+    details: dict[str, Any] = field(default_factory=dict)  # full raw record
 
 
 class Directory:
@@ -52,6 +54,25 @@ class Directory:
 
         return None
 
+    def lookup_person(self, name: str) -> "MatchResult | None":
+        """Fuzzy match against people only."""
+        names = [n for n, _ in self._person_names]
+        hit = process.extractOne(name, names, scorer=fuzz.WRatio)
+        if hit and hit[1] >= self._thresholds["person_name"]:
+            return self._resolve(self._person_names[names.index(hit[0])][1])
+        return None
+
+    def lookup_event(self, query: str) -> "MatchResult | None":
+        """Fuzzy match against events only."""
+        names = [n for n, _ in self._event_names]
+        hit = process.extractOne(query, names, scorer=fuzz.WRatio)
+        if hit and hit[1] >= self._thresholds["event_name"]:
+            return self._resolve(self._event_names[names.index(hit[0])][1])
+        return None
+
+    def all_staff(self) -> list[dict]:
+        return list(self._people.values())
+
     def _resolve(self, entity_id: str) -> "MatchResult":
         if entity_id in self._rooms:
             r = self._rooms[entity_id]
@@ -59,6 +80,7 @@ class Directory:
                 id=r["id"], name=r["name"], floor=r["floor"],
                 x=r["x"], y=r["y"], yaw=r["yaw"],
                 description=r["description"], type="room",
+                details=dict(r),
             )
         if entity_id in self._people:
             p = self._people[entity_id]
@@ -68,6 +90,7 @@ class Directory:
                 x=float(room.get("x", 0)), y=float(room.get("y", 0)),
                 yaw=float(room.get("yaw", 0)),
                 description=p.get("bio", ""), type="person",
+                details={"room_name": room.get("name", ""), "title": p.get("title", ""), **p},
             )
         e = self._events[entity_id]
         room = self._rooms.get(e["location"], {})
@@ -76,4 +99,5 @@ class Directory:
             x=float(room.get("x", 0)), y=float(room.get("y", 0)),
             yaw=float(room.get("yaw", 0)),
             description=e.get("description", ""), type="event",
+            details={"room_name": room.get("name", ""), **e},
         )

@@ -64,13 +64,25 @@ Floor 3: Coworking Zone A/B · Artist Studio 1/2 · Focus Room (quiet)
 Floor 4: Pitch Stage · Workshop A · Workshop B · Networking Lounge · Robotics Club & Makerspace
 Floor 5: Acceleration Hub · Board Room (quiet, exec)
 
-# People
+# People — HOIV Team
 Alexander — Owner, F5 Acceleration Hub
 Gabriel — Robotics Club Lead, F4 Makerspace
 Vlad — Senior Builder, F3 Coworking Zone A
 Marcus — Community Manager, F2 Founders Lounge
 Elena — Acceleration Coach, F5 Acceleration Hub
-Nicolas Hosp, Marco Caputo, Kim — fonio.ai track mentors, F4 Workshop B
+
+# Mentors (yellow wristband) — START Hack Vienna 2026
+Cristian Livadaru — n8n Ambassador, all tracks, mostly Day 1
+Gleb · Sviat — proximata team, F4 Robotics Area, onsite all event
+
+fonio.ai track (Workshop B): Nicolas Hosp · Marco Caputo — Sat 13-14h & 17-18h, Sun 10-11h; Kim — Discord only
+techbold track (Workshop B): Christopher Chellakudam · Benedikt Fritzenwallner — onsite all event
+notarity track (Workshop B): Max Pointinger — onsite; Hendrik Böttcher · Jakobus Schuster — Discord + partly onsite
+HOIV + proximata track: Sviat — onsite F4
+
+# Jury — Final Pitches (Pitch Stage F4)
+Moritz Lechner (New Fluence + Stealth) · Anna Enzinger (Bloomnow) · Raphael Fritz (Marswalk)
+Andrei Podlesnyi (Hans(wo)men Group) · Linda Lorenzini (Gastro Exclusive & Sigma²)
 
 # Visitor Routing Hints
 hackathon / fonio.ai → F4 Pitch Stage or Workshop A/B
