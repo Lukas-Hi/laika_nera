@@ -4,10 +4,10 @@
 **HOIV Robo Dog** (Home of Innovation Vienna + proximata)
 
 ## 2. Team Name
-**Laika**
+**HackHorizon**
 
 ## 3. Team Leader Name
-**Jerom Tom**
+**Jerom Palimattom Tom**
 
 ## 4. One-line pitch
 AI-powered voice concierge that turns a doorbell ring into a hands-free welcome experience and updates 4K digital signage in under 150 ms.

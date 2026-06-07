@@ -903,6 +903,15 @@
   .wanderer-blob {
     animation: wandererFloat 1.2s ease-in-out infinite;
   }
+  @keyframes wandererPulse {
+    0% { transform: scale(0.92); opacity: 0.7; }
+    50% { transform: scale(1.08); opacity: 0.3; }
+    100% { transform: scale(0.92); opacity: 0.7; }
+  }
+  .wanderer-halo {
+    animation: wandererPulse 2.5s ease-in-out infinite;
+    transform-origin: 0px 0px;
+  }
 
   /* Telemetry / Control Sidebar */
   .signage-sidebar {
@@ -1544,8 +1553,17 @@
     .map-container {
       min-height: 250px !important;
     }
+  /* Floor Accordion Styles */
+  .floor-accordion-item:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: var(--text-primary) !important;
+  }
+  .floor-accordion-item.active {
+    background: rgba(250, 151, 64, 0.18) !important;
+    color: var(--accent-color) !important;
   }
 </style>
+
 </head>
 <body class="view-dual">
 
@@ -1678,45 +1696,73 @@
       <!-- Tab 1: Map Guide -->
       <div id="tab-content-map" class="signage-tab-content active">
         <!-- SVG Blueprint Map -->
-        <div class="map-container" style="background: rgba(255, 255, 255, 0.01); border: 1px solid var(--border-color); border-radius: 20px; padding: 16px; position: relative;">
-          <div class="floor-selector">
-            <button class="floor-tab" onclick="switchMapFloor(0)" data-floor="0">🏢 F0: Ground</button>
-            <button class="floor-tab" onclick="switchMapFloor(1)" data-floor="1">🎨 F1: Arts & VR</button>
-            <button class="floor-tab" onclick="switchMapFloor(2)" data-floor="2">🏥 F2: Wellness</button>
-            <button class="floor-tab active" onclick="switchMapFloor(4)" data-floor="4">⭐ F4: Hackathon</button>
+        <div class="map-container" style="background: rgba(255, 255, 255, 0.01); border: 1px solid var(--border-color); border-radius: 20px; padding: 16px; position: relative; display: flex; flex-direction: column; min-height: 420px;">
+          
+          <!-- Floating Accordion Floor Switcher -->
+          <div class="floor-accordion-container" style="position: absolute; left: 16px; top: 16px; z-index: 10; min-width: 200px;">
+            <button id="floorAccordionHeader" onclick="toggleFloorAccordion(event)" style="
+              width: 100%; display: flex; align-items: center; justify-content: space-between;
+              background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+              border: 1px solid rgba(250, 151, 64, 0.4); border-radius: 12px;
+              padding: 10px 14px; color: var(--text-primary); font-family: var(--font-heading);
+              font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: all 0.2s;
+              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);">
+              <span id="currentFloorLabel">⭐ F4: Hackathon Hub</span>
+              <span id="accordionArrow" style="transition: transform 0.2s; transform: rotate(0deg); font-size: 0.75rem;">▼</span>
+            </button>
+            
+            <div id="floorAccordionDropdown" style="
+              display: none; flex-direction: column; gap: 4px; margin-top: 6px;
+              background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+              border: 1px solid var(--border-color); border-radius: 12px;
+              padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);">
+              <button class="floor-accordion-item" onclick="selectFloorFromAccordion(0)" style="
+                display: flex; align-items: center; gap: 8px; background: none; border: none;
+                width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px;
+                color: var(--text-secondary); font-family: var(--font-body); font-size: 0.8rem;
+                font-weight: 600; cursor: pointer; transition: all 0.15s;">🏢 F0: Ground Floor</button>
+              <button class="floor-accordion-item" onclick="selectFloorFromAccordion(1)" style="
+                display: flex; align-items: center; gap: 8px; background: none; border: none;
+                width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px;
+                color: var(--text-secondary); font-family: var(--font-body); font-size: 0.8rem;
+                font-weight: 600; cursor: pointer; transition: all 0.15s;">🎨 F1: Arts & VR</button>
+              <button class="floor-accordion-item" onclick="selectFloorFromAccordion(2)" style="
+                display: flex; align-items: center; gap: 8px; background: none; border: none;
+                width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px;
+                color: var(--text-secondary); font-family: var(--font-body); font-size: 0.8rem;
+                font-weight: 600; cursor: pointer; transition: all 0.15s;">🏥 F2: Wellness</button>
+              <button class="floor-accordion-item active" onclick="selectFloorFromAccordion(4)" style="
+                display: flex; align-items: center; gap: 8px; background: none; border: none;
+                width: 100%; text-align: left; padding: 8px 12px; border-radius: 8px;
+                color: var(--text-secondary); font-family: var(--font-body); font-size: 0.8rem;
+                font-weight: 600; cursor: pointer; transition: all 0.15s;">⭐ F4: Hackathon Hub</button>
+            </div>
           </div>
 
-          <div class="map-wrapper">
-            <svg id="mapSvg" viewBox="0 0 740 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;">
+          <!-- Floating Map Mode Toggle -->
+          <div style="position: absolute; right: 16px; top: 16px; z-index: 10;">
+            <button id="sidebarToggleBtn" onclick="toggleSignageSidebar()" style="
+              display: flex; align-items: center; gap: 8px;
+              background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+              border: 1px solid var(--border-color); border-radius: 12px;
+              padding: 10px 14px; color: var(--text-primary); font-family: var(--font-heading);
+              font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: all 0.2s;
+              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);">
+              <span id="sidebarToggleIcon">🗺️</span>
+              <span id="sidebarToggleLabel">Map Only</span>
+            </button>
+          </div>
+
+          <div class="map-wrapper" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 100%; width: 100%;">
+            <svg id="mapSvg" viewBox="0 0 740 200" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:100%; display:block; max-height: 380px;">
               <line id="dogPathLine" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,3" display="none" x1="0" y1="0" x2="0" y2="0" />
-              <!-- Dog avatar — SVG dog facing RIGHT (east=0°) by default -->
               <g id="dogAvatar" transform="translate(75,100)" style="display:none;">
                 <!-- Pulse ring -->
                 <circle class="dog-pulse" r="16" fill="none" stroke="#10b981" stroke-width="0.8" opacity="0.5"/>
                 <!-- Glow halo -->
-                <circle r="11" fill="rgba(16,185,129,0.1)" stroke="#10b981" stroke-width="1.2"/>
-                <!-- Tail (at left = behind dog) -->
-                <path class="dog-tail" d="M-6,1 Q-11,-1 -10,-6" stroke="#10b981" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-                <!-- Body group (bobs up/down) -->
-                <g class="dog-body-group">
-                  <!-- Back legs (rendered under body) -->
-                  <line class="dog-leg-b" x1="-3" y1="3" x2="-4" y2="9" stroke="#0d9966" stroke-width="2" stroke-linecap="round"/>
-                  <line class="dog-leg-a" x1="-1" y1="3" x2="0" y2="9" stroke="#0d9966" stroke-width="2" stroke-linecap="round"/>
-                  <!-- Body -->
-                  <ellipse cx="1" cy="0" rx="7" ry="4" fill="#10b981"/>
-                  <!-- Head -->
-                  <circle cx="9" cy="-1.5" r="4" fill="#10b981"/>
-                  <!-- Ear -->
-                  <ellipse cx="8.5" cy="-5" rx="1.6" ry="2.5" fill="#0a8c60" transform="rotate(15,8.5,-5)"/>
-                  <!-- Eye -->
-                  <circle cx="10.2" cy="-2.5" r="1.1" fill="white"/>
-                  <circle cx="10.6" cy="-2.5" r="0.6" fill="#0a0a0a"/>
-                  <!-- Nose -->
-                  <ellipse cx="12.8" cy="-0.5" rx="1" ry="0.7" fill="#0a5c40"/>
-                  <!-- Front legs -->
-                  <line class="dog-leg-a" x1="5" y1="3" x2="5.5" y2="9" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
-                  <line class="dog-leg-b" x1="3" y1="3" x2="2.5" y2="9" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
-                </g>
+                <circle r="12" fill="rgba(16,185,129,0.15)" stroke="#10b981" stroke-width="1.2"/>
+                <!-- High-quality transparent Go2 dog walk gif -->
+                <image href="/static/Go2_IndoorWalk_SideView.gif" x="-14" y="-14" width="28" height="28" />
               </g>
             </svg>
           </div>
@@ -2106,6 +2152,9 @@ window.addEventListener("DOMContentLoaded", () => {
   loadEvents();
   loadPeople();
   switchSignageTab("map");
+  if (localStorage.getItem("laika_sidebar_hidden") === "true") {
+    toggleSignageSidebar(true);
+  }
   initTelemetryHUD();
   initWanderingPeople();
   
@@ -2312,6 +2361,11 @@ async function loadPeople() {
   } catch (err) {
     console.error("Error loading people from backend, using fallback:", err);
   }
+  
+  if (window.syncWanderersWithPeople) {
+    window.syncWanderersWithPeople(samplePeople);
+  }
+  
   const activeFilterBtn = document.querySelector(".people-filters .filter-btn.active");
   const activeFilter = activeFilterBtn ? activeFilterBtn.id.replace("filter-btn-", "") : "all";
   renderPeople(activeFilter);
@@ -2399,6 +2453,65 @@ function switchSignageTab(tabName) {
   });
   
   if (tabName === "map") {
+    setTimeout(drawMap, 50);
+  }
+}
+
+let sidebarHidden = false;
+
+function toggleSignageSidebar(forceValue) {
+  if (forceValue !== undefined) {
+    sidebarHidden = forceValue;
+  } else {
+    sidebarHidden = !sidebarHidden;
+  }
+  
+  const isSignageView = document.body.classList.contains("view-signage");
+  const toggleBtn = document.getElementById("sidebarToggleBtn");
+  const toggleIcon = document.getElementById("sidebarToggleIcon");
+  const toggleLabel = document.getElementById("sidebarToggleLabel");
+  
+  if (isSignageView) {
+    const eventsTab = document.getElementById("tab-content-events");
+    const signageBody = document.querySelector(".signage-body");
+    
+    if (eventsTab && signageBody) {
+      if (sidebarHidden) {
+        eventsTab.style.setProperty("display", "none", "important");
+        signageBody.style.setProperty("grid-template-columns", "1fr", "important");
+      } else {
+        eventsTab.style.setProperty("display", "flex", "important");
+        signageBody.style.setProperty("grid-template-columns", "1.5fr 1.1fr", "important");
+      }
+    }
+  } else {
+    const sidebar = document.querySelector("#tab-content-map .signage-sidebar");
+    const tabContent = document.getElementById("tab-content-map");
+    
+    if (sidebar && tabContent) {
+      if (sidebarHidden) {
+        sidebar.style.display = "none";
+        tabContent.style.gridTemplateColumns = "1fr";
+      } else {
+        sidebar.style.display = "flex";
+        tabContent.style.gridTemplateColumns = "1fr 320px";
+      }
+    }
+  }
+  
+  if (sidebarHidden) {
+    if (toggleIcon) toggleIcon.textContent = "📋";
+    if (toggleLabel) toggleLabel.textContent = "Show Events";
+    if (toggleBtn) toggleBtn.style.borderColor = "var(--accent-color)";
+  } else {
+    if (toggleIcon) toggleIcon.textContent = "🗺️";
+    if (toggleLabel) toggleLabel.textContent = "Map Only";
+    if (toggleBtn) toggleBtn.style.borderColor = "var(--border-color)";
+  }
+  
+  localStorage.setItem("laika_sidebar_hidden", sidebarHidden ? "true" : "false");
+  
+  if (window.drawMap) {
     setTimeout(drawMap, 50);
   }
 }
@@ -3146,13 +3259,42 @@ function startDisplayWs() {
     try {
       const d = JSON.parse(data);
       if (!d) return;
-      if (d.event === "destination")        showDest(d);
-      else if (d.event === "welcome")       showWelcome(d);
-      else if (d.event === "person")        showPersonCard(d);
-      else if (d.event === "event_details") showEventCard(d);
-      else if (d.event === "show_image")    showImageModal(d.url);
-      else if (d.event === "web_search_result") showSearchToast(d.answer);
-      else if (d.name)                      showDest(d);
+      if (d.event === "destination") {
+        toggleSignageSidebar(true);
+        showDest(d);
+      } else if (d.event === "welcome") {
+        toggleSignageSidebar(false);
+        showWelcome(d);
+      } else if (d.event === "person") {
+        toggleSignageSidebar(true);
+        showPersonCard(d);
+      } else if (d.event === "event_details") {
+        toggleSignageSidebar(false);
+        showEventCard(d);
+      } else if (d.event === "layout") {
+        if (d.layout === "map_only" || d.layout === "map") {
+          toggleSignageSidebar(true);
+        } else if (d.layout === "split" || d.layout === "show_sidebar") {
+          toggleSignageSidebar(false);
+        }
+      } else if (d.event === "people_update") {
+        if (d.people) {
+          samplePeople = d.people;
+          if (window.syncWanderersWithPeople) {
+            window.syncWanderersWithPeople(samplePeople);
+          }
+          const activeFilterBtn = document.querySelector(".people-filters .filter-btn.active");
+          const activeFilter = activeFilterBtn ? activeFilterBtn.id.replace("filter-btn-", "") : "all";
+          renderPeople(activeFilter);
+        }
+      } else if (d.event === "show_image") {
+        showImageModal(d.url);
+      } else if (d.event === "web_search_result") {
+        showSearchToast(d.answer);
+      } else if (d.name) {
+        toggleSignageSidebar(true);
+        showDest(d);
+      }
       if (d.latency_ms != null) updateLatencyBadge(d.latency_ms, d.latency_breakdown ?? null);
     } catch {}
   };
@@ -3325,16 +3467,79 @@ function rotateDogTo(yaw) {
   });
 }
 
+// Accordion Floor Switcher Functions
+window.toggleFloorAccordion = function(e) {
+  if (e) e.stopPropagation();
+  const dropdown = document.getElementById('floorAccordionDropdown');
+  const arrow = document.getElementById('accordionArrow');
+  if (!dropdown) return;
+  const isOpen = dropdown.style.display === 'flex';
+  
+  if (isOpen) {
+    dropdown.style.display = 'none';
+    if (arrow) arrow.style.transform = 'rotate(0deg)';
+  } else {
+    dropdown.style.display = 'flex';
+    if (arrow) arrow.style.transform = 'rotate(180deg)';
+  }
+};
+
+window.selectFloorFromAccordion = function(floorNum) {
+  switchMapFloor(floorNum);
+  const dropdown = document.getElementById('floorAccordionDropdown');
+  if (dropdown) dropdown.style.display = 'none';
+  const arrow = document.getElementById('accordionArrow');
+  if (arrow) arrow.style.transform = 'rotate(0deg)';
+};
+
+window.updateAccordionUI = function(floorNum) {
+  const currentFloorLabel = document.getElementById('currentFloorLabel');
+  let labelText = '';
+  switch (floorNum) {
+    case 0: labelText = '🏢 F0: Ground Floor'; break;
+    case 1: labelText = '🎨 F1: Arts & VR'; break;
+    case 2: labelText = '🏥 F2: Wellness'; break;
+    case 4: labelText = '⭐ F4: Hackathon Hub'; break;
+    default: labelText = `Floor ${floorNum}`;
+  }
+  if (currentFloorLabel) {
+    currentFloorLabel.textContent = labelText;
+  }
+  
+  const items = document.querySelectorAll('.floor-accordion-item');
+  items.forEach(item => {
+    const onclickStr = item.getAttribute('onclick');
+    if (onclickStr && onclickStr.includes(`(${floorNum})`)) {
+      item.classList.add('active');
+    } else {
+      item.classList.remove('active');
+    }
+  });
+};
+
+// Document click listener to close accordion
+document.addEventListener('click', () => {
+  const dropdown = document.getElementById('floorAccordionDropdown');
+  const arrow = document.getElementById('accordionArrow');
+  if (dropdown && dropdown.style.display === 'flex') {
+    dropdown.style.display = 'none';
+    if (arrow) arrow.style.transform = 'rotate(0deg)';
+  }
+});
+
 function switchMapFloor(floor) {
   currentFloor = floor;
   document.querySelectorAll(".floor-tab[data-floor]").forEach(tab => {
     tab.classList.toggle("active", parseInt(tab.dataset.floor) === floor);
   });
+  // Also update accordion UI
+  updateAccordionUI(floor);
   // Update floor label in dest card
   const destFloor = document.getElementById("destFloor");
   if (destFloor) destFloor.textContent = FLOOR_NAMES[floor] || `Floor ${floor}`;
   drawMap();
 }
+
 
 function updateDestCard(room) {
   const destFloor = document.getElementById("destFloor");
@@ -3847,6 +4052,33 @@ function drawMap() {
   mapSvg.appendChild(dogPathLine);
   mapSvg.appendChild(dogAvatar);
 
+  // Set ViewBox with dynamic zoom based on area of interest (active destination)
+  let viewBoxStr = "0 0 740 200";
+  if (lastDestId) {
+    const activeRoom = hoivRooms.find(r => r.id === lastDestId && r.floor === currentFloor);
+    if (activeRoom) {
+      const w_zoom = 280; // focus width
+      const h_zoom = w_zoom / 3.7;  // focus height preserving aspect ratio
+      const x_min = Math.max(2, Math.min(738 - w_zoom, activeRoom.cx - w_zoom / 2));
+      const y_min = Math.max(2, Math.min(198 - h_zoom, activeRoom.cy - h_zoom / 2));
+      viewBoxStr = `${x_min.toFixed(1)} ${y_min.toFixed(1)} ${w_zoom} ${h_zoom.toFixed(1)}`;
+    }
+  }
+  mapSvg.setAttribute("viewBox", viewBoxStr);
+
+  // Background click to reset zoom/destination
+  mapSvg.onclick = (e) => {
+    // If we click on the SVG background itself, or the grid lines, or building perimeter
+    const tag = e.target.tagName;
+    if (e.target === mapSvg || tag === 'line' || (tag === 'rect' && e.target.getAttribute('width') === '736')) {
+      lastDestId = null;
+      const card = document.getElementById("destCard");
+      if (card) { card.style.display = "none"; card.style.opacity = "0"; }
+      drawMap();
+    }
+  };
+
+
   { // Draw Grid Lines (20×20 units on 740×200 viewBox — 3.7:1 aspect ratio matches real building)
     for (let x = 20; x < 740; x += 20) {
       const vLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
@@ -4157,10 +4389,10 @@ function drawDog() {
   if (dogPos.floor === currentFloor) {
     dogAvatar.style.display = "block";
     const svgCoords = toSvgCoords(dogPos.x, dogPos.y);
-    // SVG dog faces right (east) by default. yaw=0 = east, 90 = south (SVG down).
-    // Robot yaw is in degrees; positive = CCW from east in robot frame → negate for SVG CW
-    const svgRotation = -dogPos.yaw;
-    dogAvatar.setAttribute("transform", `translate(${svgCoords.x}, ${svgCoords.y}) rotate(${svgRotation})`);
+    // Determine horizontal scale based on yaw direction to face right (1) or left (-1)
+    // If absolute yaw is greater than 90, we are moving west, so we mirror the dog horizontally.
+    const scaleX = (Math.abs(dogPos.yaw) > 90) ? -1 : 1;
+    dogAvatar.setAttribute("transform", `translate(${svgCoords.x.toFixed(1)}, ${svgCoords.y.toFixed(1)}) scale(${scaleX}, 1)`);
   } else {
     dogAvatar.style.display = "none";
   }
@@ -4182,40 +4414,86 @@ function getRoomIcon(type) {
 }
 
 // ============================================================
-// REMO-STYLE WANDERING PEOPLE
+// DYNAMIC WANDERING PEOPLE (PROFILE AVATAR BOUND)
 // ============================================================
-const WANDERER_DEFS = [
-  { id:'wa1', label:'👩', color:'#818cf8', name:'Sofia M.', role:'Attendee' },
-  { id:'wa2', label:'👨', color:'#f472b6', name:'Luca B.', role:'Founder' },
-  { id:'wa3', label:'🧑', color:'#34d399', name:'Kai T.', role:'Hacker' },
-  { id:'wa4', label:'👩', color:'#fb923c', name:'Mia R.', role:'Mentor' },
-  { id:'wa5', label:'👨', color:'#60a5fa', name:'Tom S.', role:'Judge' },
-  { id:'wa6', label:'🧑', color:'#a78bfa', name:'Zoe K.', role:'Volunteer' },
-  { id:'wa7', label:'👩', color:'#f43f5e', name:'Nina P.', role:'Speaker' },
-];
-
-// Runtime state for each wanderer
-const wanderers = WANDERER_DEFS.map(d => ({
-  ...d,
-  x: 20 + Math.random() * 160,
-  y: 20 + Math.random() * 140,
-  tx: 20 + Math.random() * 160,
-  ty: 20 + Math.random() * 140,
-  speed: 0.25 + Math.random() * 0.2,
-  pauseUntil: 0,
-  dir: 1,
-}));
-
+const wanderers = [];
 let wanderRafId = null;
+
+function syncWanderersWithPeople(peopleList) {
+  const bounds = getWanderBounds(currentFloor);
+  const existingMap = {};
+  wanderers.forEach(w => {
+    existingMap[w.id] = w;
+  });
+  
+  const newWanderers = [];
+  
+  peopleList.forEach(p => {
+    const existing = existingMap[p.id];
+    let color = "#818cf8";
+    if (p.type === "team") {
+      color = "var(--accent-color)";
+    } else if (p.membership === "HOIV Startup Builder") {
+      color = "#a855f7";
+    } else if (p.membership === "HOIV Base") {
+      color = "#10b981";
+    } else if (p.membership === "HOIV Art Salon") {
+      color = "#ec4899";
+    } else if (p.membership === "HOIV Social & Events") {
+      color = "#3b82f6";
+    }
+    
+    const avatarUrl = p.avatar || "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+    const personFloor = (p.floor !== undefined && p.floor !== null) ? p.floor : 4;
+
+    if (existing) {
+      existing.name = p.name;
+      existing.role = p.role;
+      existing.avatar = avatarUrl;
+      existing.floor = personFloor;
+      existing.color = color;
+      newWanderers.push(existing);
+    } else {
+      newWanderers.push({
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        avatar: avatarUrl,
+        floor: personFloor,
+        color: color,
+        x: bounds.minX + Math.random() * (bounds.maxX - bounds.minX),
+        y: bounds.minY + Math.random() * (bounds.maxY - bounds.minY),
+        tx: bounds.minX + Math.random() * (bounds.maxX - bounds.minX),
+        ty: bounds.minY + Math.random() * (bounds.maxY - bounds.minY),
+        speed: 0.18 + Math.random() * 0.15,
+        pauseUntil: 0,
+        dir: 1
+      });
+    }
+  });
+  
+  wanderers.length = 0;
+  newWanderers.forEach(w => wanderers.push(w));
+  
+  const mapSvg = document.getElementById("mapSvg");
+  if (mapSvg) {
+    document.querySelectorAll('.wanderer-node').forEach(el => el.remove());
+    renderWanderers(mapSvg);
+  }
+}
+
+// Make syncWanderersWithPeople globally accessible
+window.syncWanderersWithPeople = syncWanderersWithPeople;
 
 function initWanderingPeople() {
   if (wanderRafId) cancelAnimationFrame(wanderRafId);
+  syncWanderersWithPeople(samplePeople);
   wanderLoop();
 }
 
 function getWanderBounds(floor) {
-  // Keep within SVG viewBox with some padding
-  return { minX: 15, maxX: 185, minY: 15, maxY: 165 };
+  // Map dimensions are 740 x 200 for all floors. Wander within bounds.
+  return { minX: 40, maxX: 700, minY: 35, maxY: 165 };
 }
 
 function wanderLoop() {
@@ -4230,21 +4508,19 @@ function wanderLoop() {
     const dist = Math.sqrt(dx * dx + dy * dy);
 
     if (dist < 1.5) {
-      // Arrived — pause then pick new target
-      w.pauseUntil = now + 1500 + Math.random() * 3500;
+      w.pauseUntil = now + 2000 + Math.random() * 4000;
       w.tx = bounds.minX + Math.random() * (bounds.maxX - bounds.minX);
       w.ty = bounds.minY + Math.random() * (bounds.maxY - bounds.minY);
       return;
     }
 
-    w.dir = dx < 0 ? -1 : 1; // face direction of travel
+    w.dir = dx < 0 ? -1 : 1;
     w.x += (dx / dist) * w.speed;
     w.y += (dy / dist) * w.speed;
 
-    // Update SVG element position directly for smooth animation
     const el = document.getElementById('wanderer-' + w.id);
     if (el) {
-      el.setAttribute('transform', `translate(${w.x.toFixed(1)}, ${w.y.toFixed(1)}) scale(${w.dir},1)`);
+      el.setAttribute('transform', `translate(${w.x.toFixed(1)}, ${w.y.toFixed(1)})`);
     }
   });
 
@@ -4253,36 +4529,54 @@ function wanderLoop() {
 
 function renderWanderers(svgEl) {
   wanderers.forEach(w => {
+    if (w.floor !== currentFloor) return;
+
     const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
     g.setAttribute('id', 'wanderer-' + w.id);
     g.setAttribute('class', 'wanderer-node');
     g.setAttribute('transform', `translate(${w.x.toFixed(1)}, ${w.y.toFixed(1)})`);
+    g.style.cursor = 'pointer';
 
-    // Shadow halo
+    g.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showPersonCard(w);
+    });
+
+    // Outer pulse ring / halo
     const halo = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    halo.setAttribute('r', '6.5');
-    halo.setAttribute('fill', w.color);
-    halo.setAttribute('opacity', '0.15');
+    halo.setAttribute('r', '8.5');
+    halo.setAttribute('fill', 'none');
+    halo.setAttribute('stroke', w.color);
+    halo.setAttribute('stroke-width', '1.2');
+    halo.setAttribute('opacity', '0.6');
+    halo.setAttribute('class', 'wanderer-halo');
     g.appendChild(halo);
 
-    // Main bubble
-    const blob = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    blob.setAttribute('class', 'wanderer-blob');
-    blob.setAttribute('r', '5');
-    blob.setAttribute('fill', w.color);
-    blob.setAttribute('opacity', '0.82');
-    blob.setAttribute('stroke', 'rgba(255,255,255,0.3)');
-    blob.setAttribute('stroke-width', '0.6');
-    g.appendChild(blob);
+    // Background circle under image
+    const bg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    bg.setAttribute('r', '7');
+    bg.setAttribute('fill', '#0f172a');
+    g.appendChild(bg);
 
-    // Emoji label
-    const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    txt.setAttribute('y', '3.5');
-    txt.setAttribute('text-anchor', 'middle');
-    txt.setAttribute('font-size', '6');
-    txt.setAttribute('pointer-events', 'none');
-    txt.textContent = w.label;
-    g.appendChild(txt);
+    // Local clipPath to crop image to circle
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    const clipPath = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
+    clipPath.setAttribute('id', `clip-wanderer-${w.id}`);
+    const clipCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    clipCircle.setAttribute('r', '7');
+    clipPath.appendChild(clipCircle);
+    defs.appendChild(clipPath);
+    g.appendChild(defs);
+
+    // Image avatar
+    const img = document.createElementNS("http://www.w3.org/2000/svg", "image");
+    img.setAttribute('href', w.avatar);
+    img.setAttribute('x', '-7');
+    img.setAttribute('y', '-7');
+    img.setAttribute('width', '14');
+    img.setAttribute('height', '14');
+    img.setAttribute('clip-path', `url(#clip-wanderer-${w.id})`);
+    g.appendChild(img);
 
     // Tooltip
     const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
@@ -4391,9 +4685,14 @@ function renderWanderers(svgEl) {
   </div>
   <!-- Edit camera URL button -->
   <button id="pipEditBtn" onclick="openPipSettings(event)" title="Edit camera URL"
-    style="position:absolute; right:6px; top:4px; background:rgba(0,0,0,0.45);
+    style="position:absolute; right:30px; top:4px; background:rgba(0,0,0,0.45);
            border:1px solid rgba(250,151,64,0.3); border-radius:6px; color:#fa9740;
            font-size:11px; cursor:pointer; padding:2px 6px; line-height:1.4;">✎</button>
+  <!-- Hide camera button -->
+  <button id="pipHideBtn" onclick="togglePip(false)" title="Hide camera"
+    style="position:absolute; right:6px; top:4px; background:rgba(0,0,0,0.45);
+           border:1px solid rgba(250,151,64,0.3); border-radius:6px; color:#fa9740;
+           font-size:11px; cursor:pointer; padding:2px 6px; line-height:1.4;">✕</button>
   <!-- Busy overlay -->
   <div id="pipBusyOverlay" style="display:none; position:absolute; inset:0;
        background:rgba(20,20,22,0.95); padding:10px; box-sizing:border-box;
@@ -4433,7 +4732,16 @@ function renderWanderers(svgEl) {
     </div>
   </div>
 </div>
+
+<!-- Restore Dog stand-in camera PiP button -->
+<button id="pipRestoreBtn" onclick="togglePip(true)" title="Show Live Camera" class="signage-view" style="
+  display:none; position:fixed; right:24px; bottom:24px; background:#1e1e24;
+  border:2px solid rgba(250,151,64,0.45); border-radius:50%; width:48px; height:48px;
+  color:#fa9740; font-size:20px; cursor:pointer; justify-content:center; align-items:center;
+  box-shadow:0 8px 24px rgba(0,0,0,0.5); z-index:1000; transition: all 0.2s;">🎥</button>
+
 <script>
+
 (function initDogCam(){
   const DEFAULT = 'http://10.10.42.241:4747';
   const LS_KEY  = 'laika_cam_base_url';
@@ -4516,6 +4824,25 @@ function renderWanderers(svgEl) {
     });
     closePipSettings();
   };
+
+  window.togglePip = function(show) {
+    const pip = document.getElementById('dogPip');
+    const restoreBtn = document.getElementById('pipRestoreBtn');
+    if (show) {
+      if (pip) pip.style.display = 'block';
+      if (restoreBtn) restoreBtn.style.display = 'none';
+      localStorage.setItem('laika_pip_hidden', 'false');
+    } else {
+      if (pip) pip.style.display = 'none';
+      if (restoreBtn) restoreBtn.style.display = 'flex';
+      localStorage.setItem('laika_pip_hidden', 'true');
+    }
+  };
+
+  // Restore state on load
+  if (localStorage.getItem('laika_pip_hidden') === 'true') {
+    togglePip(false);
+  }
 })();
 </script>
 <script>
@@ -4535,6 +4862,10 @@ function renderWanderers(svgEl) {
   const pip = document.getElementById('dogPip');
 
   function place(x, y) {
+    if (pip && pip.style.display === 'none') {
+      dot.style.opacity = '0';
+      return;
+    }
     const box = (pip ? pip.getBoundingClientRect()
                       : { left: 24, top: 24, width: 200, height: 150 });
     const px = box.left + box.width  * 0.5 + Math.max(-1, Math.min(1, x / 8)) * (box.width  * 0.45);

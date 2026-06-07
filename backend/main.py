@@ -31,43 +31,7 @@ logger = logging.getLogger(__name__)
 _BOARD_MEMBER_IDS = ["matheus", "judith", "jack", "santino", "lena", "sinah", "constantin"]
 
 
-async def simulate_people_movement():
-    rooms = list(_directory._rooms.keys())
-    board_member_ids = _BOARD_MEMBER_IDS
-    
-    while True:
-        try:
-            await asyncio.sleep(15)
-            member_id = random.choice(board_member_ids)
-            if member_id in _directory._people:
-                new_room_id = random.choice(rooms)
-                room = _directory._rooms[new_room_id]
-                _directory._people[member_id]["location"] = new_room_id
-                _directory._people[member_id]["floor"] = room["floor"]
-                
-                payload = {
-                    "event": "people_update",
-                    "people": [
-                        {
-                            "id": p_id,
-                            "name": p["name"],
-                            "role": p["title"],
-                            "type": "team",
-                            "status": f"🟢 { _directory._rooms[p['location']]['name'] }" if p["location"] in _directory._rooms else "🟢 Present",
-                            "location": _directory._rooms[p["location"]]["name"] if p["location"] in _directory._rooms else "",
-                            "roomId": p["location"],
-                            "floor": p["floor"],
-                            "avatar": p.get("avatar", "")
-                        }
-                        for p_id, p in _directory._people.items()
-                        if p_id in board_member_ids
-                    ]
-                }
-                await _broadcast(payload)
-        except asyncio.CancelledError:
-            break
-        except Exception as e:
-            logger.error(f"Error in simulated movement: {e}")
+# (Moved simulate_people_movement down below globals for clean scope resolution)
 
 
 _ip_cam_url: str = os.environ.get("IP_CAM_URL", "http://10.10.42.241:4747")
@@ -206,6 +170,79 @@ _VISITOR_DESTINATIONS: dict[str, str] = {
     "member":    "Coworking Zone A",
     "partner":   "Founders Lounge",
 }
+
+
+async def broadcast_people_update():
+    rooms = list(_directory._rooms.keys())
+    board_member_ids = _BOARD_MEMBER_IDS
+    people_list = []
+    
+    # Board members
+    for p_id, p in _directory._people.items():
+        if p_id in board_member_ids:
+            room = _directory._rooms.get(p["location"], {})
+            people_list.append({
+                "id": p_id,
+                "name": p["name"],
+                "role": p["title"],
+                "type": "team",
+                "status": f"🟢 {room.get('name', 'Present')}",
+                "location": room.get("name", ""),
+                "roomId": p["location"],
+                "floor": p["floor"],
+                "avatar": p.get("avatar", "")
+            })
+            
+    # Guests
+    for g_name, g in _guest_registry.items():
+        g_id = "guest_" + g_name.replace(" ", "_")
+        room_id = g.get("location_id", "2f-entrance")
+        room = _directory._rooms.get(room_id, {})
+        people_list.append({
+            "id": g_id,
+            "name": g_name.title(),
+            "role": g["visitor_type"].title(),
+            "type": "guest",
+            "status": f"🟢 {room.get('name', 'Checked In')}",
+            "location": room.get("name", ""),
+            "roomId": room_id,
+            "floor": room.get("floor", 2),
+            "avatar": f"https://api.dicebear.com/7.x/adventurer/svg?seed={g_name}"
+        })
+        
+    payload = {
+        "event": "people_update",
+        "people": people_list
+    }
+    await _broadcast(payload)
+
+
+async def simulate_people_movement():
+    rooms = list(_directory._rooms.keys())
+    board_member_ids = _BOARD_MEMBER_IDS
+    
+    while True:
+        try:
+            await asyncio.sleep(15)
+            # Move one random board member
+            member_id = random.choice(board_member_ids)
+            if member_id in _directory._people:
+                new_room_id = random.choice(rooms)
+                room = _directory._rooms[new_room_id]
+                _directory._people[member_id]["location"] = new_room_id
+                _directory._people[member_id]["floor"] = room["floor"]
+
+            # Move one random registered guest if any
+            if _guest_registry:
+                g_name = random.choice(list(_guest_registry.keys()))
+                new_room_id = random.choice(rooms)
+                _guest_registry[g_name]["location_id"] = new_room_id
+
+            await broadcast_people_update()
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.error(f"Error in simulated movement: {e}")
 
 
 # ── Pydantic models ──────────────────────────────────────────────────────────
@@ -524,6 +561,21 @@ async def get_people():
                 "floor": p["floor"],
                 "avatar": p.get("avatar", "")
             })
+    for g_name, g in _guest_registry.items():
+        g_id = "guest_" + g_name.replace(" ", "_")
+        room_id = g.get("location_id", "2f-entrance")
+        room = _directory._rooms.get(room_id, {})
+        people_list.append({
+            "id": g_id,
+            "name": g_name.title(),
+            "role": g["visitor_type"].title(),
+            "type": "guest",
+            "status": f"🟢 {room.get('name', 'Checked In')}",
+            "location": room.get("name", ""),
+            "roomId": room_id,
+            "floor": room.get("floor", 2),
+            "avatar": f"https://api.dicebear.com/7.x/adventurer/svg?seed={g_name}"
+        })
     return {"people": people_list}
 
 
@@ -589,6 +641,7 @@ async def webhook_register_guest(req: RegisterGuestRequest):
         "last_seen": datetime.now(timezone.utc).isoformat(),
     }
     suggested = _VISITOR_DESTINATIONS.get(vtype, "Founders Lounge")
+    await broadcast_people_update()
     return {
         "registered":          True,
         "guest_name":          name,
