@@ -106,12 +106,14 @@ async def lifespan(app_: FastAPI):
             _foxglove_sim = None
 
     movement_task = asyncio.create_task(simulate_people_movement())
+    ip_cam_task = asyncio.create_task(ip_camera_grab_loop())
     yield
 
     movement_task.cancel()
+    ip_cam_task.cancel()
     try:
-        await movement_task
-    except asyncio.CancelledError:
+        await asyncio.gather(movement_task, ip_cam_task, return_exceptions=True)
+    except Exception:
         pass
 
     if _dog_camera is not None:
@@ -222,6 +224,79 @@ _dog_camera: Optional["DogCamera"] = None
 _foxglove_sim: Optional[Any] = None
 _ip_cam_url: str = os.environ.get("IP_CAM_URL", "http://10.10.42.241:4747")
 
+_latest_ip_cam_frame: Optional[bytes] = None
+_latest_ip_cam_time: float = 0.0
+
+
+async def ip_camera_grab_loop():
+    global _latest_ip_cam_frame, _latest_ip_cam_time
+    last_url = None
+    while True:
+        url = _ip_cam_url
+        if not url.endswith("/video"):
+            url = f"{url}/video"
+        last_url = url
+        logger.info(f"Connecting to IP camera MJPEG stream at {url}...")
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                async with client.stream("GET", url) as response:
+                    content_type = response.headers.get("content-type", "")
+                    if "text/html" in content_type:
+                        logger.warning("DroidCam is busy/connected to another client. Sending override request...")
+                        base_url = _ip_cam_url
+                        if base_url.endswith("/video"):
+                            base_url = base_url[:-6]
+                        base_url = base_url.rstrip("/")
+                        override_url = f"{base_url}/override"
+                        try:
+                            await client.get(override_url, timeout=3.0)
+                            logger.info("Override request sent successfully.")
+                        except Exception as oe:
+                            logger.warning(f"Failed to send override request: {oe}")
+                        await asyncio.sleep(1.0)
+                        continue
+
+                    if response.status_code != 200:
+                        logger.warning(f"IP camera returned status code {response.status_code}")
+                        await asyncio.sleep(2.0)
+                        continue
+                    
+                    buffer = bytearray()
+                    async for chunk in response.aiter_bytes(chunk_size=8192):
+                        current_expected_url = _ip_cam_url
+                        if not current_expected_url.endswith("/video"):
+                            current_expected_url = f"{current_expected_url}/video"
+                        if current_expected_url != last_url:
+                            logger.info("IP camera URL changed, reconnecting...")
+                            break
+                            
+                        buffer.extend(chunk)
+                        
+                        while True:
+                            start_idx = buffer.find(b"\xff\xd8")
+                            if start_idx == -1:
+                                buffer.clear()
+                                break
+                            
+                            end_idx = buffer.find(b"\xff\xd9", start_idx)
+                            if end_idx == -1:
+                                if start_idx > 0:
+                                    del buffer[:start_idx]
+                                break
+                            
+                            jpeg_bytes = bytes(buffer[start_idx:end_idx + 2])
+                            _latest_ip_cam_frame = jpeg_bytes
+                            _latest_ip_cam_time = time.monotonic()
+                            
+                            del buffer[:end_idx + 2]
+                            await asyncio.sleep(0.01)
+                            
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning(f"IP camera stream connection error: {e}")
+            await asyncio.sleep(2.0)
+
 
 class CamUrlRequest(BaseModel):
     url: str
@@ -241,16 +316,18 @@ async def get_cam_url():
 
 @app.get("/dog/cam-frame.jpg")
 async def dog_cam_frame():
-    """Proxy a single JPEG snapshot from the IP camera (avoids browser cross-origin block)."""
-    try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            resp = await client.get(f"{_ip_cam_url}/shot.jpg")
-        if resp.status_code != 200:
-            return Response(status_code=503)
-        return Response(content=resp.content, media_type="image/jpeg",
+    """Get the latest frame from the IP camera, or fall back to the laptop's webcam."""
+    if _latest_ip_cam_frame is not None and (time.monotonic() - _latest_ip_cam_time) < 3.0:
+        return Response(content=_latest_ip_cam_frame, media_type="image/jpeg",
                         headers={"Cache-Control": "no-store"})
-    except Exception:
-        return Response(status_code=503)
+    
+    if _dog_camera is not None:
+        jpg = _dog_camera.latest_jpeg()
+        if jpg is not None:
+            return Response(content=jpg, media_type="image/jpeg",
+                            headers={"Cache-Control": "no-store"})
+            
+    return Response(status_code=503)
 
 
 @app.get("/dog/latest.jpg")

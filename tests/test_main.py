@@ -72,3 +72,164 @@ def test_show_image_unknown_key(client):
     resp = client.post("/webhook/show-image", json={"image_key": "doesnotexist"})
     assert resp.status_code == 200
     assert resp.json()["found"] is False
+
+
+def test_dog_cam_frame_ip_cam_success(client):
+    import time
+    from backend import main
+    # Save original state
+    orig_frame = main._latest_ip_cam_frame
+    orig_time = main._latest_ip_cam_time
+    
+    try:
+        main._latest_ip_cam_frame = b"fake-ip-cam-frame"
+        main._latest_ip_cam_time = time.monotonic()
+        
+        resp = client.get("/dog/cam-frame.jpg")
+        assert resp.status_code == 200
+        assert resp.content == b"fake-ip-cam-frame"
+    finally:
+        main._latest_ip_cam_frame = orig_frame
+        main._latest_ip_cam_time = orig_time
+
+
+def test_dog_cam_frame_fallback_to_webcam(client):
+    from backend import main
+    from unittest.mock import MagicMock
+    # Save original state
+    orig_frame = main._latest_ip_cam_frame
+    orig_camera = main._dog_camera
+    
+    try:
+        main._latest_ip_cam_frame = None
+        
+        mock_cam = MagicMock()
+        mock_cam.latest_jpeg.return_value = b"fake-webcam-frame"
+        main._dog_camera = mock_cam
+        
+        resp = client.get("/dog/cam-frame.jpg")
+        assert resp.status_code == 200
+        assert resp.content == b"fake-webcam-frame"
+        mock_cam.latest_jpeg.assert_called_once()
+    finally:
+        main._latest_ip_cam_frame = orig_frame
+        main._dog_camera = orig_camera
+
+
+def test_dog_cam_frame_all_offline(client):
+    from backend import main
+    # Save original state
+    orig_frame = main._latest_ip_cam_frame
+    orig_camera = main._dog_camera
+    
+    try:
+        main._latest_ip_cam_frame = None
+        main._dog_camera = None
+        
+        resp = client.get("/dog/cam-frame.jpg")
+        assert resp.status_code == 503
+    finally:
+        main._latest_ip_cam_frame = orig_frame
+        main._dog_camera = orig_camera
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_ip_camera_grab_loop_success():
+    import asyncio
+    import time
+    from backend import main
+    
+    mjpeg_data = (
+        b"--boundary\r\n"
+        b"Content-Type: image/jpeg\r\n\r\n"
+        b"\xff\xd8\x00\x11\x22\x33\xff\xd9\r\n"
+        b"--boundary\r\n"
+    )
+    
+    url = main._ip_cam_url
+    if not url.endswith("/video"):
+        url = f"{url}/video"
+        
+    respx.get(url).mock(
+        return_value=httpx.Response(200, content=mjpeg_data)
+    )
+    
+    orig_frame = main._latest_ip_cam_frame
+    orig_time = main._latest_ip_cam_time
+    
+    try:
+        task = asyncio.create_task(main.ip_camera_grab_loop())
+        await asyncio.sleep(0.1)
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+            
+        assert main._latest_ip_cam_frame == b"\xff\xd8\x00\x11\x22\x33\xff\xd9"
+        assert main._latest_ip_cam_time > 0
+    finally:
+        main._latest_ip_cam_frame = orig_frame
+        main._latest_ip_cam_time = orig_time
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_ip_camera_grab_loop_override():
+    import asyncio
+    import time
+    from backend import main
+    
+    url = main._ip_cam_url
+    if not url.endswith("/video"):
+        url = f"{url}/video"
+    
+    base_url = main._ip_cam_url
+    if base_url.endswith("/video"):
+        base_url = base_url[:-6]
+    base_url = base_url.rstrip("/")
+    override_url = f"{base_url}/override"
+
+    route_video = respx.get(url)
+    route_override = respx.get(override_url).mock(return_value=httpx.Response(200, text="Take over successful"))
+    
+    mjpeg_data = (
+        b"--boundary\r\n"
+        b"Content-Type: image/jpeg\r\n\r\n"
+        b"\xff\xd8\xaa\xbb\xcc\xff\xd9\r\n"
+        b"--boundary\r\n"
+    )
+    
+    call_count = 0
+    def video_side_effect(request):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return httpx.Response(200, headers={"Content-Type": "text/html"}, text="DroidCam busy")
+        else:
+            return httpx.Response(200, headers={"Content-Type": "multipart/x-mixed-replace"}, content=mjpeg_data)
+            
+    route_video.mock(side_effect=video_side_effect)
+    
+    orig_frame = main._latest_ip_cam_frame
+    orig_time = main._latest_ip_cam_time
+    
+    try:
+        task = asyncio.create_task(main.ip_camera_grab_loop())
+        await asyncio.sleep(1.2)
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+            
+        assert route_override.called
+        assert main._latest_ip_cam_frame == b"\xff\xd8\xaa\xbb\xcc\xff\xd9"
+        assert main._latest_ip_cam_time > 0
+    finally:
+        main._latest_ip_cam_frame = orig_frame
+        main._latest_ip_cam_time = orig_time
+
+
+
