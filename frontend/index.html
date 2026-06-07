@@ -1122,6 +1122,13 @@
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-8px); }
   }
+  @keyframes pulse-ring {
+    0%   { r: 9;  opacity: 0.7; }
+    100% { r: 22; opacity: 0; }
+  }
+  .dog-pulse-person {
+    animation: pulse-ring 1.2s ease-out infinite;
+  }
   .welcome-greeting {
     font-size: 0.85rem; font-weight: 700; color: var(--accent-color);
     text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 8px;
@@ -2661,6 +2668,16 @@ function showPersonCard(d) {
 
   // Show the overlay
   overlay.classList.add("visible");
+
+  const pulseCircle = document.querySelector('#dogAvatar .dog-pulse');
+  if (pulseCircle) {
+    pulseCircle.style.stroke = '#38bdf8';
+    pulseCircle.classList.add('dog-pulse-person');
+    setTimeout(() => {
+      pulseCircle.style.stroke = '#10b981';
+      pulseCircle.classList.remove('dog-pulse-person');
+    }, 20000);
+  }
 
   // Animate the progress bar (6s dismiss)
   progressBar.style.transition = "none";
