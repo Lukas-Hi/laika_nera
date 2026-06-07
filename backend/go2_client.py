@@ -63,6 +63,15 @@ class Go2Client:
             self._worker = asyncio.create_task(self._run())
         return True
 
+    async def close(self) -> None:
+        if self._worker is not None and not self._worker.done():
+            self._worker.cancel()
+            try:
+                await self._worker
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._worker = None
+
     async def _run(self) -> None:
         while True:
             g = await self._queue.get()
@@ -75,7 +84,13 @@ class Go2Client:
                 await asyncio.sleep(1.0)
 
     async def _publish(self, g: _Goal) -> None:
-        import websocket  # websocket-client (sync but cheap and already a dep)
+        # websocket-client is sync; run in a thread so we don't block the event
+        # loop (the FoxgloveSim runs on the same loop in tests).
+        await asyncio.to_thread(self._publish_sync, g)
+
+    def _publish_sync(self, g: _Goal) -> None:
+        import time
+        import websocket  # websocket-client
 
         qz = math.sin(g.yaw / 2)
         qw = math.cos(g.yaw / 2)
@@ -88,7 +103,7 @@ class Go2Client:
         )
         channel_id = 1
         ws.send(json.dumps({
-            "op": "advertise",
+            "op": "clientAdvertise",
             "channels": [{
                 "id": channel_id,
                 "topic": "/goal_pose",
@@ -96,10 +111,10 @@ class Go2Client:
                 "schemaName": "geometry_msgs/msg/PoseStamped",
             }],
         }))
-        await asyncio.sleep(0.05)
+        time.sleep(0.05)
         header = struct.pack("<BIQ", 0x01, channel_id, 0)
         ws.send_binary(header + cdr)
-        await asyncio.sleep(0.02)
+        time.sleep(0.05)
         ws.close()
 
 
