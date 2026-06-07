@@ -93,44 +93,16 @@ def test_dog_cam_frame_ip_cam_success(client):
         main._latest_ip_cam_time = orig_time
 
 
-def test_dog_cam_frame_fallback_to_webcam(client):
+def test_dog_cam_frame_offline(client):
     from backend import main
-    from unittest.mock import MagicMock
-    # Save original state
     orig_frame = main._latest_ip_cam_frame
-    orig_camera = main._dog_camera
     
     try:
         main._latest_ip_cam_frame = None
-        
-        mock_cam = MagicMock()
-        mock_cam.latest_jpeg.return_value = b"fake-webcam-frame"
-        main._dog_camera = mock_cam
-        
-        resp = client.get("/dog/cam-frame.jpg")
-        assert resp.status_code == 200
-        assert resp.content == b"fake-webcam-frame"
-        mock_cam.latest_jpeg.assert_called_once()
-    finally:
-        main._latest_ip_cam_frame = orig_frame
-        main._dog_camera = orig_camera
-
-
-def test_dog_cam_frame_all_offline(client):
-    from backend import main
-    # Save original state
-    orig_frame = main._latest_ip_cam_frame
-    orig_camera = main._dog_camera
-    
-    try:
-        main._latest_ip_cam_frame = None
-        main._dog_camera = None
-        
         resp = client.get("/dog/cam-frame.jpg")
         assert resp.status_code == 503
     finally:
         main._latest_ip_cam_frame = orig_frame
-        main._dog_camera = orig_camera
 
 
 @pytest.mark.asyncio
@@ -176,7 +148,7 @@ async def test_ip_camera_grab_loop_success():
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_ip_camera_grab_loop_override():
+async def test_ip_camera_grab_loop_override(client):
     import asyncio
     import time
     from backend import main
@@ -194,26 +166,11 @@ async def test_ip_camera_grab_loop_override():
     route_video = respx.get(url)
     route_override = respx.get(override_url).mock(return_value=httpx.Response(200, text="Take over successful"))
     
-    mjpeg_data = (
-        b"--boundary\r\n"
-        b"Content-Type: image/jpeg\r\n\r\n"
-        b"\xff\xd8\xaa\xbb\xcc\xff\xd9\r\n"
-        b"--boundary\r\n"
-    )
-    
-    call_count = 0
-    def video_side_effect(request):
-        nonlocal call_count
-        call_count += 1
-        if call_count == 1:
-            return httpx.Response(200, headers={"Content-Type": "text/html"}, text="DroidCam busy")
-        else:
-            return httpx.Response(200, headers={"Content-Type": "multipart/x-mixed-replace"}, content=mjpeg_data)
-            
-    route_video.mock(side_effect=video_side_effect)
+    route_video.mock(return_value=httpx.Response(200, headers={"Content-Type": "text/html"}, text="DroidCam busy"))
     
     orig_frame = main._latest_ip_cam_frame
     orig_time = main._latest_ip_cam_time
+    orig_status = main._ip_cam_status
     
     try:
         task = asyncio.create_task(main.ip_camera_grab_loop())
@@ -224,12 +181,17 @@ async def test_ip_camera_grab_loop_override():
         except asyncio.CancelledError:
             pass
             
+        assert main._ip_cam_status == "busy"
+        
+        # Test manual override endpoint
+        resp = client.post("/dog/cam-override")
+        assert resp.status_code == 200
+        assert resp.json()["ok"] is True
         assert route_override.called
-        assert main._latest_ip_cam_frame == b"\xff\xd8\xaa\xbb\xcc\xff\xd9"
-        assert main._latest_ip_cam_time > 0
     finally:
         main._latest_ip_cam_frame = orig_frame
         main._latest_ip_cam_time = orig_time
+        main._ip_cam_status = orig_status
 
 
 def test_dog_cam_stream(client):

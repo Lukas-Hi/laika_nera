@@ -82,17 +82,7 @@ async def lifespan(app_: FastAPI):
         None, firecrawl_service.setup_monitor, webhook_url
     )
 
-    global _dog_camera, _foxglove_sim
-    if os.environ.get("DOG_CAMERA_ENABLED", "1") == "1":
-        try:
-            from backend.dog_camera import from_env as _dog_camera_from_env
-            _dog_camera = _dog_camera_from_env()
-            _dog_camera.start()
-            logger.info("dog_camera started (device %s)", _dog_camera._idx)
-        except Exception as e:
-            logger.warning("dog_camera failed to start: %s", e)
-            _dog_camera = None
-
+    global _foxglove_sim
     if os.environ.get("FOXGLOVE_SIM", "0") == "1":
         try:
             from backend.foxglove_sim import FoxgloveSim
@@ -116,8 +106,6 @@ async def lifespan(app_: FastAPI):
     except Exception:
         pass
 
-    if _dog_camera is not None:
-        _dog_camera.stop()
     if _foxglove_sim is not None:
         await _foxglove_sim.stop()
 
@@ -217,19 +205,18 @@ async def _broadcast(payload: dict) -> None:
 
 from fastapi.responses import Response, StreamingResponse
 from backend.dog_state import state as _dog_state
-from backend.dog_camera import DogCamera
 
 
-_dog_camera: Optional["DogCamera"] = None
 _foxglove_sim: Optional[Any] = None
 _ip_cam_url: str = os.environ.get("IP_CAM_URL", "http://10.10.42.241:4747")
+_ip_cam_status: str = "offline"
 
 _latest_ip_cam_frame: Optional[bytes] = None
 _latest_ip_cam_time: float = 0.0
 
 
 async def ip_camera_grab_loop():
-    global _latest_ip_cam_frame, _latest_ip_cam_time
+    global _latest_ip_cam_frame, _latest_ip_cam_time, _ip_cam_status
     last_url = None
     while True:
         url = _ip_cam_url
@@ -242,25 +229,18 @@ async def ip_camera_grab_loop():
                 async with client.stream("GET", url) as response:
                     content_type = response.headers.get("content-type", "")
                     if "text/html" in content_type:
-                        logger.warning("DroidCam is busy/connected to another client. Sending override request...")
-                        base_url = _ip_cam_url
-                        if base_url.endswith("/video"):
-                            base_url = base_url[:-6]
-                        base_url = base_url.rstrip("/")
-                        override_url = f"{base_url}/override"
-                        try:
-                            await client.get(override_url, timeout=3.0)
-                            logger.info("Override request sent successfully.")
-                        except Exception as oe:
-                            logger.warning(f"Failed to send override request: {oe}")
+                        logger.warning("DroidCam is busy/connected to another client.")
+                        _ip_cam_status = "busy"
                         await asyncio.sleep(1.0)
                         continue
 
                     if response.status_code != 200:
                         logger.warning(f"IP camera returned status code {response.status_code}")
+                        _ip_cam_status = "offline"
                         await asyncio.sleep(2.0)
                         continue
                     
+                    _ip_cam_status = "streaming"
                     buffer = bytearray()
                     async for chunk in response.aiter_bytes(chunk_size=8192):
                         current_expected_url = _ip_cam_url
@@ -287,6 +267,7 @@ async def ip_camera_grab_loop():
                             jpeg_bytes = bytes(buffer[start_idx:end_idx + 2])
                             _latest_ip_cam_frame = jpeg_bytes
                             _latest_ip_cam_time = time.monotonic()
+                            _ip_cam_status = "streaming"
                             
                             del buffer[:end_idx + 2]
                             await asyncio.sleep(0.01)
@@ -295,6 +276,7 @@ async def ip_camera_grab_loop():
             break
         except Exception as e:
             logger.warning(f"IP camera stream connection error: {e}")
+            _ip_cam_status = "offline"
             await asyncio.sleep(2.0)
 
 
@@ -316,23 +298,16 @@ async def get_cam_url():
 
 @app.get("/dog/cam-frame.jpg")
 async def dog_cam_frame():
-    """Get the latest frame from the IP camera, or fall back to the laptop's webcam."""
+    """Get the latest frame from the IP camera."""
     if _latest_ip_cam_frame is not None and (time.monotonic() - _latest_ip_cam_time) < 3.0:
         return Response(content=_latest_ip_cam_frame, media_type="image/jpeg",
                         headers={"Cache-Control": "no-store"})
-    
-    if _dog_camera is not None:
-        jpg = _dog_camera.latest_jpeg()
-        if jpg is not None:
-            return Response(content=jpg, media_type="image/jpeg",
-                            headers={"Cache-Control": "no-store"})
-            
     return Response(status_code=503)
 
 
 @app.get("/dog/cam-stream")
 async def dog_cam_stream(request: Request, max_frames: Optional[int] = None):
-    """Stream live video from the IP camera, falling back to the webcam, using multipart/x-mixed-replace."""
+    """Stream live video from the IP camera using multipart/x-mixed-replace."""
     async def mjpeg_generator():
         boundary = b"frame"
         frames_sent = 0
@@ -346,8 +321,6 @@ async def dog_cam_stream(request: Request, max_frames: Optional[int] = None):
             frame = None
             if _latest_ip_cam_frame is not None and (time.monotonic() - _latest_ip_cam_time) < 3.0:
                 frame = _latest_ip_cam_frame
-            elif _dog_camera is not None:
-                frame = _dog_camera.latest_jpeg()
                 
             if frame is not None:
                 yield (
@@ -366,24 +339,26 @@ async def dog_cam_stream(request: Request, max_frames: Optional[int] = None):
     )
 
 
+@app.get("/dog/cam-status")
+async def get_cam_status():
+    return {"status": _ip_cam_status}
 
 
-@app.get("/dog/latest.jpg")
-async def dog_latest_jpg():
-    if _dog_camera is None:
-        return Response(status_code=503)
-    jpg = _dog_camera.latest_jpeg()
-    if jpg is None:
-        return Response(status_code=503)
-    return Response(content=jpg, media_type="image/jpeg",
-                    headers={"Cache-Control": "no-store"})
-
-
-@app.get("/dog/health")
-async def dog_health():
-    if _dog_camera is None:
-        return {"ok": False, "last_frame_age_ms": -1, "reason": "camera not started"}
-    return _dog_camera.health()
+@app.post("/dog/cam-override")
+async def post_cam_override():
+    base_url = _ip_cam_url
+    if base_url.endswith("/video"):
+        base_url = base_url[:-6]
+    base_url = base_url.rstrip("/")
+    override_url = f"{base_url}/override"
+    logger.info(f"Manual override requested, sending GET to: {override_url}")
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(override_url)
+            return {"ok": True, "status_code": resp.status_code, "body_snippet": resp.text[:100]}
+    except Exception as e:
+        logger.warning(f"Manual override failed: {e}")
+        return {"ok": False, "error": str(e)}
 
 
 async def _broadcast_dog_goal(payload: dict) -> None:

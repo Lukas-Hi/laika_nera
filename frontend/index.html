@@ -3992,6 +3992,26 @@ function getRoomIcon(type) {
     style="position:absolute; right:6px; top:4px; background:rgba(0,0,0,0.45);
            border:1px solid rgba(250,151,64,0.3); border-radius:6px; color:#fa9740;
            font-size:11px; cursor:pointer; padding:2px 6px; line-height:1.4;">✎</button>
+  <!-- Busy overlay -->
+  <div id="pipBusyOverlay" style="display:none; position:absolute; inset:0;
+       background:rgba(20,20,22,0.95); padding:10px; box-sizing:border-box;
+       flex-direction:column; gap:8px; align-items:center; justify-content:center; text-align:center; z-index: 5;">
+    <div style="color:#f43f5e; font-weight:600; font-size:10px; font-family:'Plus Jakarta Sans',sans-serif; line-height:1.3;">DroidCam is connected to another client.</div>
+    <button id="pipOverrideBtn" onclick="triggerOverride(event)" style="background:#e11d48;
+      border:none; border-radius:6px; color:white; font:600 11px 'Plus Jakarta Sans',sans-serif; cursor:pointer; padding:6px 10px;
+      box-shadow:0 2px 8px rgba(225,29,72,0.3); transition:background 0.2s;">
+      Take Over
+    </button>
+  </div>
+  
+  <!-- Offline overlay -->
+  <div id="pipOfflineOverlay" style="display:none; position:absolute; inset:0;
+       background:rgba(20,20,22,0.85); padding:10px; box-sizing:border-box;
+       flex-direction:column; gap:4px; align-items:center; justify-content:center; text-align:center; z-index: 4; pointer-events: none;">
+    <div style="color:#64748b; font-size:16px;">🚫</div>
+    <div style="color:#64748b; font-weight:500; font-size:9px; font-family:'Plus Jakarta Sans',sans-serif; text-transform:uppercase; letter-spacing:0.5px;">Camera Offline</div>
+  </div>
+
   <!-- Settings panel -->
   <div id="pipSettings" style="display:none; position:absolute; inset:0;
        background:rgba(7,9,14,0.93); padding:10px; box-sizing:border-box;
@@ -4025,6 +4045,47 @@ function getRoomIcon(type) {
     setTimeout(connectStream, 1000);
   };
   connectStream();
+
+  function pollStatus() {
+    fetch('/dog/cam-status')
+      .then(r => r.json())
+      .then(d => {
+        const busy = document.getElementById('pipBusyOverlay');
+        const offline = document.getElementById('pipOfflineOverlay');
+        if (d.status === 'busy') {
+          busy.style.display = 'flex';
+          offline.style.display = 'none';
+        } else if (d.status === 'offline') {
+          busy.style.display = 'none';
+          offline.style.display = 'flex';
+        } else {
+          busy.style.display = 'none';
+          offline.style.display = 'none';
+        }
+      })
+      .catch(() => {});
+  }
+  setInterval(pollStatus, 1500);
+  pollStatus();
+
+  window.triggerOverride = function(e) {
+    if (e) e.stopPropagation();
+    const btn = document.getElementById('pipOverrideBtn');
+    btn.disabled = true;
+    btn.textContent = 'Taking over...';
+    fetch('/dog/cam-override', { method: 'POST' })
+      .then(r => r.json())
+      .then(() => {
+        btn.disabled = false;
+        btn.textContent = 'Take Over';
+        connectStream();
+        pollStatus();
+      })
+      .catch(() => {
+        btn.disabled = false;
+        btn.textContent = 'Take Over';
+      });
+  };
 
   // Load current cam URL from backend on init
   fetch('/dog/cam-url').then(r => r.json()).then(d => {
