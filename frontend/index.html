@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Laika — HOIV Voice Concierge</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -82,6 +82,7 @@
       radial-gradient(at 100% 100%, rgba(56, 189, 248, 0.04) 0px, transparent 50%);
     color: var(--text-primary);
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
@@ -195,8 +196,273 @@
     grid-template-columns: 1fr;
   }
 
-  body.view-doorbell .signage-view { display: none; }
-  body.view-signage .doorbell-view { display: none; }
+  body.view-doorbell .signage-view { display: none !important; }
+  body.view-signage .doorbell-view { display: none !important; }
+
+  /* ===== VIEWPORT SCALING & ORIENTATION SUPPORT ===== */
+
+  /* --- Doorbell Kiosk Mode: fills entire viewport --- */
+  body.view-doorbell {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  body.view-doorbell header {
+    padding: 12px 16px;
+    flex-shrink: 0;
+  }
+  body.view-doorbell .app-container {
+    flex: 1;
+    display: flex;
+    padding: 12px 16px;
+    max-width: 100%;
+    height: 0; /* flex trick: let flex:1 control height */
+  }
+  body.view-doorbell .glass-panel.doorbell-view {
+    flex: 1;
+    max-width: 520px;
+    width: 100%;
+    margin: 0 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 20px 24px;
+    justify-content: center;
+  }
+  body.view-doorbell .transcript-content {
+    max-height: 30vh;
+    max-height: 30dvh;
+  }
+
+  /* --- Signage Kiosk Mode: fills entire viewport --- */
+  body.view-signage {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden !important;
+  }
+  body.view-signage header {
+    display: none !important;
+  }
+  body.view-signage .app-container {
+    flex: 1;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  body.view-signage .glass-panel.signage-view {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0 !important;
+    border: none !important;
+    background: var(--bg-color) !important;
+    padding: 0 !important;
+  }
+  body.view-signage .signage-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden !important;
+  }
+
+  /* --- PORTRAIT ORIENTATION (phones, tablets upright) --- */
+  @media (orientation: portrait) {
+    .app-container {
+      grid-template-columns: 1fr !important;
+    }
+    body.view-dual .app-container {
+      grid-template-columns: 1fr !important;
+    }
+    .signage-body {
+      grid-template-columns: 1fr !important;
+    }
+    .signage-tab-content.active,
+    #tab-content-map.active {
+      grid-template-columns: 1fr !important;
+    }
+    .signage-header {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .telemetry-layout {
+      grid-template-columns: 1fr !important;
+    }
+    body.view-signage #tab-content-map .signage-sidebar {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  /* --- LANDSCAPE ORIENTATION (tablets sideways, desktops) --- */
+  @media (orientation: landscape) and (max-height: 600px) {
+    /* Very short landscape (phone landscape) */
+    body.view-doorbell .glass-panel.doorbell-view {
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      max-width: 100%;
+    }
+    body.view-doorbell .voice-card-header {
+      width: auto;
+      flex-direction: row;
+      gap: 12px;
+    }
+    body.view-doorbell .elevenlabs-pill-btn {
+      width: auto;
+      min-width: 200px;
+    }
+    body.view-doorbell .waveform-container {
+      max-width: 280px;
+      height: 40px;
+    }
+    body.view-doorbell .transcript-panel {
+      max-width: 50%;
+      flex: 1;
+    }
+    body.view-doorbell .transcript-content {
+      max-height: 25vh;
+      max-height: 25dvh;
+    }
+    body.view-doorbell header {
+      padding: 6px 12px;
+    }
+    body.view-signage header {
+      padding: 6px 12px;
+    }
+    body.view-signage .signage-header {
+      padding-bottom: 8px !important;
+      margin-bottom: 8px !important;
+    }
+  }
+
+  /* --- SMALL SCREENS (phones) --- */
+  @media (max-width: 480px) {
+    header {
+      padding: 10px 12px;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      text-align: center;
+    }
+    .logo-area {
+      justify-content: center;
+    }
+    .controls-wrapper {
+      width: 100%;
+      justify-content: center;
+    }
+    .logo-title { font-size: 1rem !important; }
+    .logo-subtitle { font-size: 0.55rem !important; }
+    #hoivLogo { height: 24px !important; }
+
+    body.view-doorbell .app-container {
+      padding: 8px;
+    }
+    body.view-doorbell .glass-panel.doorbell-view {
+      padding: 16px;
+      border-radius: 16px;
+      gap: 14px;
+    }
+    .agent-name { font-size: 1.3rem; }
+    .elevenlabs-pill-btn { font-size: 0.78rem; padding: 12px 20px; }
+    .waveform-container { height: 45px; }
+    .transcript-content { max-height: 28vh; max-height: 28dvh; padding: 10px; }
+    .message-content { font-size: 0.78rem; }
+
+    /* Signage mobile overrides */
+    body.view-signage .app-container {
+      padding: 8px;
+    }
+    body.view-signage .glass-panel.signage-view {
+      padding: 12px;
+      border-radius: 16px;
+    }
+    body.view-signage .signage-header {
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: 8px !important;
+    }
+    body.view-signage .signage-title h2 {
+      font-size: 1rem !important;
+    }
+    body.view-signage .signage-time {
+      font-size: 1.1rem !important;
+    }
+    body.view-signage #weatherWidget {
+      padding: 4px 8px !important;
+      gap: 8px !important;
+    }
+    body.view-signage .signage-body {
+      grid-template-columns: 1fr !important;
+      gap: 12px;
+    }
+    body.view-signage .floor-selector {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    body.view-signage .floor-tab {
+      font-size: 0.7rem;
+      padding: 4px 8px;
+    }
+    body.view-signage .map-container {
+      min-height: 250px;
+    }
+    body.view-signage #tab-content-map .signage-sidebar {
+      grid-template-columns: 1fr !important;
+    }
+    body.view-signage .people-grid {
+      grid-template-columns: 1fr !important;
+      max-height: 35vh !important;
+      max-height: 35dvh !important;
+    }
+    body.view-signage .events-timeline {
+      max-height: 35vh !important;
+      max-height: 35dvh !important;
+    }
+    .telemetry-layout {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  /* --- MEDIUM SCREENS (tablets portrait) --- */
+  @media (min-width: 481px) and (max-width: 820px) {
+    body.view-signage .signage-body {
+      grid-template-columns: 1fr 1fr !important;
+      gap: 16px;
+    }
+    body.view-signage .signage-header {
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    body.view-dual .app-container {
+      grid-template-columns: 1fr !important;
+    }
+    body.view-signage #tab-content-map .signage-sidebar {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  /* --- LARGE LANDSCAPE (tablets landscape, small laptops) --- */
+  @media (min-width: 821px) and (max-width: 1200px) {
+    body.view-dual .app-container {
+      grid-template-columns: 380px 1fr;
+    }
+  }
+
+  /* Safe area insets for notched devices */
+  @supports (padding: env(safe-area-inset-top)) {
+    header {
+      padding-top: calc(12px + env(safe-area-inset-top));
+      padding-left: calc(16px + env(safe-area-inset-left));
+      padding-right: calc(16px + env(safe-area-inset-right));
+    }
+    body.view-doorbell .app-container,
+    body.view-signage .app-container {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  }
 
   /* Glass Panel Utility */
   .glass-panel {
@@ -462,9 +728,12 @@
 
   /* ------------------- SIGNAGE VIEW STYLING ------------------- */
   .signage-view {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    gap: 24px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 24px;
   }
 
   .signage-header {
@@ -473,7 +742,18 @@
     align-items: center;
     border-bottom: 1px solid var(--border-color);
     padding-bottom: 16px;
+    gap: 20px;
+    width: 100%;
+    margin-bottom: 20px;
+    flex-shrink: 0;
   }
+
+  .telemetry-layout {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 20px;
+  }
+
   .signage-title h2 {
     font-family: var(--font-heading);
     font-size: 1.4rem;
@@ -544,9 +824,11 @@
   }
   
   #mapSvg {
+    position: absolute;
+    top: 0;
+    left: 0;
     width: 100%;
     height: 100%;
-    max-height: 480px;
     background: transparent;
   }
 
@@ -660,8 +942,8 @@
     color: var(--text-secondary);
   }
 
-  /* --- Welcome Popup Overlay --- */
-  #welcomeOverlay {
+  /* --- Welcome & Person Popup Overlays --- */
+  #welcomeOverlay, #personOverlay {
     position: fixed;
     inset: 0;
     background: rgba(0,0,0,0.7);
@@ -674,10 +956,152 @@
     pointer-events: none;
     transition: opacity 0.4s ease;
   }
-  #welcomeOverlay.visible {
+  #welcomeOverlay.visible, #personOverlay.visible {
     opacity: 1;
     pointer-events: auto;
   }
+
+  /* --- Destination Modal --- */
+  #destModal {
+    position: fixed; inset: 0; z-index: 998;
+    background: rgba(7,9,14,0.72);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  #destModal.visible { opacity: 1; pointer-events: auto; }
+  .dest-modal-card {
+    background: rgba(15,21,35,0.98);
+    border: 1px solid rgba(250,151,64,0.4);
+    border-radius: 20px; padding: 36px 44px;
+    width: min(480px, 90vw);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    box-shadow: 0 0 60px rgba(250,151,64,0.12), 0 32px 64px rgba(0,0,0,0.5);
+    animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+  }
+  .dest-modal-badge {
+    font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+    color: #fa9740; background: rgba(250,151,64,0.1);
+    border: 1px solid rgba(250,151,64,0.25); padding: 5px 16px; border-radius: 999px;
+  }
+  .dest-modal-name {
+    font-size: clamp(28px, 5vw, 48px); font-weight: 800; letter-spacing: -1.5px;
+    background: linear-gradient(135deg, #fff 40%, #fa9740);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; text-align: center; line-height: 1.05;
+  }
+  .dest-modal-desc {
+    font-size: 14px; color: #64748b; text-align: center; max-width: 360px; line-height: 1.5;
+  }
+  .dest-modal-floor {
+    display: flex; align-items: center; gap: 16px;
+    background: rgba(250,151,64,0.06); border: 1px solid rgba(250,151,64,0.15);
+    border-radius: 14px; padding: 12px 24px; margin-top: 4px; width: 100%; justify-content: center;
+  }
+  .dest-modal-floor-num {
+    font-size: 40px; font-weight: 800; color: #fa9740; line-height: 1; letter-spacing: -2px;
+  }
+  .dest-modal-floor-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #64748b;
+  }
+  .dest-modal-floor-name { font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .dest-modal-divider { width: 1px; height: 40px; background: rgba(250,151,64,0.2); }
+  .dest-modal-arrow { font-size: 28px; color: #fa9740; }
+  .dest-modal-progress {
+    width: 100%; height: 3px; background: rgba(250,151,64,0.12);
+    border-radius: 2px; margin-top: 8px; overflow: hidden;
+  }
+  .dest-modal-progress-bar {
+    height: 100%; background: #fa9740; border-radius: 2px;
+    transform-origin: left; transition: transform linear;
+  }
+  .dest-modal-latency {
+    position: absolute; bottom: 12px; right: 16px;
+    font-size: 10px; color: #334155; font-family: monospace;
+  }
+
+  /* --- Event Modal (green accent, reuses dest-modal-* structure) --- */
+  #eventModal {
+    position: fixed; inset: 0; z-index: 998;
+    background: rgba(7,9,14,0.72);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  #eventModal.visible { opacity: 1; pointer-events: auto; }
+  .event-modal-card {
+    background: rgba(15,21,35,0.98);
+    border: 1px solid rgba(16,185,129,0.4);
+    border-radius: 20px; padding: 36px 44px;
+    width: min(480px, 90vw);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    box-shadow: 0 0 60px rgba(16,185,129,0.1), 0 32px 64px rgba(0,0,0,0.5);
+    animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .event-modal-badge {
+    font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+    color: #10b981; background: rgba(16,185,129,0.1);
+    border: 1px solid rgba(16,185,129,0.25); padding: 5px 16px; border-radius: 999px;
+  }
+  .event-modal-name {
+    font-size: clamp(24px, 4vw, 40px); font-weight: 800; letter-spacing: -1px;
+    background: linear-gradient(135deg, #fff 40%, #10b981);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; text-align: center; line-height: 1.1;
+  }
+  .event-modal-meta {
+    font-size: 14px; color: #64748b; text-align: center; line-height: 1.6; max-width: 380px;
+  }
+  .event-modal-progress {
+    width: 100%; height: 3px; background: rgba(16,185,129,0.12);
+    border-radius: 2px; margin-top: 8px; overflow: hidden;
+  }
+  .event-modal-progress-bar {
+    height: 100%; background: #10b981; border-radius: 2px;
+    transform-origin: left; transition: transform linear;
+  }
+
+  /* --- Image Lightbox --- */
+  #imageModal {
+    position: fixed; inset: 0; z-index: 999;
+    background: rgba(7,9,14,0.88);
+    backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.35s ease;
+    cursor: pointer;
+  }
+  #imageModal.visible { opacity: 1; pointer-events: auto; }
+  #imageModal img {
+    max-width: 90vw; max-height: 85vh;
+    object-fit: contain; border-radius: 16px;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.7);
+    animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #imageModalDismiss {
+    position: absolute; bottom: 20px;
+    font-size: 12px; color: #334155; letter-spacing: 0.5px;
+  }
+
+  /* --- Web Search Toast --- */
+  #searchToast {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    background: rgba(10,14,22,0.96);
+    border-bottom: 1px solid rgba(250,151,64,0.2);
+    border-left: 3px solid #fa9740;
+    padding: 14px 24px;
+    display: flex; align-items: center; gap: 12px;
+    transform: translateY(-100%);
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  #searchToast.visible { transform: translateY(0); }
+  #searchToast .toast-icon { font-size: 18px; flex-shrink: 0; }
+  #searchToast .toast-text { font-size: 13px; color: #f8fafc; line-height: 1.4; flex: 1; }
+
   .welcome-popup {
     background: linear-gradient(135deg, rgba(250, 151, 64, 0.15), rgba(18, 24, 37, 0.95));
     border: 1px solid rgba(250, 151, 64, 0.4);
@@ -693,10 +1117,53 @@
     0% { transform: scale(0.8); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
   }
+
+  /* --- Latency Widget --- */
+  #latencyBadge {
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 0.72rem; font-family: monospace; font-weight: 600;
+    transition: background 0.3s, color 0.3s;
+    position: relative;
+    user-select: none;
+  }
+  #latencyBadge.lat-fast  { background: rgba(16,185,129,0.12); color: #10b981; }
+  #latencyBadge.lat-ok    { background: rgba(250,151,64,0.12);  color: #fa9740; }
+  #latencyBadge.lat-slow  { background: rgba(239,68,68,0.12);   color: #ef4444; }
+  #latencyPanel {
+    position: absolute; top: calc(100% + 6px); right: 0;
+    background: rgba(10,14,22,0.97);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 12px 16px;
+    min-width: 180px; z-index: 1001;
+    display: none;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    animation: popIn 0.2s cubic-bezier(0.16,1,0.3,1);
+  }
+  #latencyPanel.open { display: block; }
+  .lat-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 0; font-size: 11px; font-family: monospace;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .lat-row:last-child { border-bottom: none; }
+  .lat-row .lat-label { color: #64748b; }
+  .lat-row .lat-val   { font-weight: 600; color: #f8fafc; }
+  .lat-row.lat-total .lat-label { color: #f8fafc; font-weight: 700; }
+  .lat-row.lat-total .lat-val   { font-weight: 800; font-size: 13px; }
+
   .welcome-dog { font-size: 4rem; margin-bottom: 16px; display: block; animation: bounce 1s ease infinite; }
   @keyframes bounce {
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-8px); }
+  }
+  @keyframes pulse-ring {
+    0%   { r: 9;  opacity: 0.7; }
+    100% { r: 22; opacity: 0; }
+  }
+  .dog-pulse-person {
+    animation: pulse-ring 1.2s ease-out infinite;
   }
   .welcome-greeting {
     font-size: 0.85rem; font-weight: 700; color: var(--accent-color);
@@ -811,37 +1278,64 @@
   }
   body.view-signage .signage-body {
     display: grid;
-    grid-template-columns: 1.25fr 1fr 1fr;
-    gap: 24px;
-    align-items: start;
+    grid-template-columns: 1.5fr 1.1fr;
+    gap: 20px;
+    align-items: stretch;
     width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden !important;
+    padding: 0 24px 24px 24px;
+    box-sizing: border-box;
   }
   body.view-signage .signage-tab-content {
     display: flex !important;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
-  body.view-signage #tab-content-telemetry {
+  body.view-signage #tab-content-telemetry,
+  body.view-signage #tab-content-people {
     display: none !important;
   }
   body.view-signage #tab-content-map {
     display: flex !important;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
+    height: 100%;
+    min-height: 0;
   }
   body.view-signage #tab-content-map .map-container {
     width: 100%;
-    min-height: 380px;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  body.view-signage #tab-content-map .map-wrapper {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body.view-signage #tab-content-map .map-wrapper svg {
+    max-height: 100%;
+    width: auto;
+    max-width: 100%;
   }
   body.view-signage #tab-content-map .signage-sidebar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     width: 100%;
+    flex-shrink: 0;
   }
-  body.view-signage #tab-content-map .signage-sidebar .dest-card,
-  body.view-signage #tab-content-map .signage-sidebar .telemetry-panel {
-    height: 100%;
+  body.view-signage #tab-content-map .signage-sidebar .dest-card {
+    height: auto;
+    width: 100%;
   }
 
   /* --- Checked-In People Styles --- */
@@ -855,7 +1349,9 @@
   }
   body.view-signage .people-grid {
     grid-template-columns: 1fr;
-    max-height: 520px;
+    max-height: none !important;
+    flex: 1;
+    min-height: 0;
   }
   .people-grid::-webkit-scrollbar {
     width: 6px;
@@ -901,7 +1397,9 @@
     padding-right: 4px;
   }
   body.view-signage .events-timeline {
-    max-height: 520px;
+    max-height: none !important;
+    flex: 1;
+    min-height: 0;
   }
   .events-timeline::-webkit-scrollbar {
     width: 6px;
@@ -925,6 +1423,82 @@
   .map-avatar-node:hover image {
     filter: brightness(1.15);
   }
+
+  /* ===== ORIENTATION CHANGE NOTIFICATION ===== */
+  .orientation-hint {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.92);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    color: var(--text-primary);
+    font-family: var(--font-heading);
+    text-align: center;
+    padding: 24px;
+  }
+  .orientation-hint .rotate-icon {
+    font-size: 3rem;
+    animation: rotateHint 2s ease infinite;
+  }
+  @keyframes rotateHint {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(90deg); }
+  }
+  .orientation-hint p {
+    font-size: 1rem;
+    color: var(--text-secondary);
+    max-width: 280px;
+  }
+  @media (orientation: portrait) {
+    body.view-signage #orientationHint {
+      display: flex;
+    }
+  }
+
+  /* --- Desktop Dual View Dashboard setup --- */
+  @media (min-width: 821px) {
+    body.view-dual {
+      height: 100dvh;
+      overflow: hidden;
+    }
+    body.view-dual .app-container {
+      min-height: 0;
+      height: calc(100dvh - 90px);
+    }
+    body.view-dual .glass-panel.doorbell-view {
+      overflow-y: auto;
+      min-height: 0;
+    }
+    body.view-dual .glass-panel.signage-view {
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    body.view-dual .signage-body {
+      flex: 1 1 0%;
+      overflow-y: auto;
+      min-height: 0px;
+    }
+  }
+
+  /* Stack signage body components on narrower landscape screens in dual view */
+  @media (min-width: 821px) and (max-width: 1200px) {
+    body.view-dual .signage-tab-content.active {
+      grid-template-columns: 1fr !important;
+    }
+  }
+
+  /* Adjust map container min-height on shorter screens to prevent vertical clipping */
+  @media (max-height: 800px) {
+    .map-container {
+      min-height: 250px !important;
+    }
+  }
 </style>
 </head>
 <body class="view-dual">
@@ -944,7 +1518,7 @@
       <button onclick="setView('doorbell')" id="btn-view-doorbell" class="view-btn">Doorbell Only</button>
       <button onclick="setView('signage')" id="btn-view-signage" class="view-btn">Signage Only</button>
     </div>
-    <button id="themeToggleBtn" onclick="toggleTheme()" class="theme-btn" title="Toggle Theme">🌙</button>
+    <button onclick="toggleTheme()" class="theme-btn theme-toggle-btn" title="Toggle Theme">🌙</button>
   </div>
 </header>
 
@@ -982,44 +1556,74 @@
   </div>
 
   <!-- ================= RIGHT PANEL: DIGITAL SIGNAGE ================= -->
-  <div class="glass-panel signage-view" style="display: flex; flex-direction: column; height: 100%; box-sizing: border-box; overflow: hidden; padding: 24px;">
+  <div class="glass-panel signage-view">
     
-    <!-- Signage Header: Title, Weather, Time -->
-    <div class="signage-header" style="display: flex; justify-content: space-between; align-items: center; gap: 20px; width: 100%; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; flex-shrink: 0;">
-      <div class="signage-title" style="flex: 1;">
-        <h2 style="font-family: var(--font-heading); color: var(--text-primary); font-size: 1.5rem; font-weight: 800; margin: 0 0 4px 0;">HOIV Lobby Info Display</h2>
-        <p style="color: var(--text-secondary); font-size: 0.75rem; margin: 0; font-weight: 500;">Vienna Home of Innovation X</p>
+    <!-- Signage Header: Title/Logo, Weather, WiFi, Time, Theme Toggle -->
+    <div class="signage-header" style="display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--border-color); flex-shrink: 0; margin-bottom: 20px; width: 100%;">
+      <div class="signage-title" style="flex: 1; display: flex; align-items: center; gap: 16px;">
+        <img src="https://homeofinnovationx.com/wp-content/uploads/2024/08/HOIV-logo-full-1.png" alt="HOIV Logo" style="height: 38px; filter: var(--logo-filter); display: block;" />
       </div>
       
-      <!-- Weather Widget -->
-      <div id="weatherWidget" style="display: none; align-items: center; gap: 14px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); padding: 8px 14px; border-radius: 12px; backdrop-filter: blur(8px); flex-shrink: 0;">
-        <div style="display: flex; flex-direction: column; align-items: flex-start;">
-          <div id="weatherDesc" style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary);">☀️ --</div>
-          <div id="weatherFeels" style="font-size: 0.65rem; color: var(--text-secondary);">Feels --°C</div>
-        </div>
-        <div style="border-left: 1px solid var(--border-color); height: 24px;"></div>
-        <div style="display: flex; flex-direction: column; align-items: flex-end;">
-          <div id="weatherTemp" style="font-size: 1.05rem; font-weight: 800; color: var(--accent-color);">--°C</div>
-          <div style="display: flex; gap: 8px; font-size: 0.65rem; color: var(--text-secondary);">
-            <span id="weatherWind">💨 -- km/h</span>
-            <span id="weatherHumid">💧 --%</span>
+      <div style="display: flex; align-items: center; gap: 16px; flex-shrink: 0;">
+        <!-- Weather Widget -->
+        <div id="weatherWidget" style="display: none; align-items: center; gap: 14px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); padding: 8px 14px; border-radius: 12px; backdrop-filter: blur(8px); flex-shrink: 0;">
+          <div style="display: flex; flex-direction: column; align-items: flex-start;">
+            <div id="weatherDesc" style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary);">☀️ --</div>
+            <div id="weatherFeels" style="font-size: 0.65rem; color: var(--text-secondary);">Feels --°C</div>
+          </div>
+          <div style="border-left: 1px solid var(--border-color); height: 24px;"></div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end;">
+            <div id="weatherTemp" style="font-size: 1.05rem; font-weight: 800; color: var(--accent-color);">--°C</div>
+            <div style="display: flex; gap: 8px; font-size: 0.65rem; color: var(--text-secondary);">
+              <span id="weatherWind">💨 -- km/h</span>
+              <span id="weatherHumid">💧 --%</span>
+            </div>
           </div>
         </div>
-      </div>
-      
-      <!-- Live Vienna Clock & Date -->
-      <div style="text-align: right; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; flex-shrink: 0; min-width: 110px;">
-        <div class="signage-time" id="signageTime" style="font-size: 1.6rem; font-weight: 800; line-height: 1; color: var(--accent-color);">00:00</div>
-        <div id="signageDate" style="font-size: 0.72rem; color: var(--text-secondary); font-weight: 600;">--</div>
+
+        <!-- WiFi Info Chip -->
+        <div style="display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 12px; font-size: 0.75rem; flex-shrink: 0;">
+          <span style="font-size: 1rem;">📶</span>
+          <div style="display: flex; flex-direction: column; gap: 1px;">
+            <span style="font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); line-height: 1;">Guest WiFi</span>
+            <span style="font-weight: 700; color: var(--text-primary);">Start Hack x HOIV <span style="font-weight: 400; color: var(--text-secondary); margin: 0 4px;">|</span> <span style="color: var(--accent-color); font-family: monospace;">followhoiv</span></span>
+          </div>
+        </div>
+        
+        <!-- Latency Badge -->
+        <div id="latencyBadge" class="lat-fast" onclick="toggleLatencyPanel(event)" title="Click for breakdown">
+          ⚡ --
+          <div id="latencyPanel">
+            <div class="lat-row" id="latRowLookup" style="display:none">
+              <span class="lat-label">lookup</span>
+              <span class="lat-val" id="latValLookup">--</span>
+            </div>
+            <div class="lat-row" id="latRowExternal" style="display:none">
+              <span class="lat-label">search</span>
+              <span class="lat-val" id="latValExternal">--</span>
+            </div>
+            <div class="lat-row lat-total">
+              <span class="lat-label">total</span>
+              <span class="lat-val" id="latValTotal">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Vienna Clock & Date -->
+        <div style="text-align: right; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; flex-shrink: 0; min-width: 110px;">
+          <div class="signage-time" id="signageTime" style="font-size: 1.6rem; font-weight: 800; line-height: 1; color: var(--accent-color);">00:00</div>
+          <div id="signageDate" style="font-size: 0.72rem; color: var(--text-secondary); font-weight: 600;">--</div>
+        </div>
+
+        <!-- Theme Toggle Button -->
+        <button onclick="toggleTheme()" class="theme-btn theme-toggle-btn" style="border-radius: 50%; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; background: transparent; border: 1px solid var(--border-color); color: var(--text-primary); cursor: pointer; transition: all 0.2s ease; flex-shrink: 0;" title="Toggle Theme">🌙</button>
       </div>
     </div>
 
     <!-- Signage Tabs for Navigation (Visible only in Dual View) -->
     <div class="signage-tabs" style="flex-shrink: 0;">
       <button class="floor-tab active" onclick="switchSignageTab('map')" id="tab-btn-map" style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 14px;">📍 Map Guide</button>
-      <button class="floor-tab" onclick="switchSignageTab('people')" id="tab-btn-people" style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 14px;">👥 Checked-In People <span id="peopleCount" style="background: rgba(250, 151, 64, 0.2); color: var(--accent-color); padding: 1px 5px; border-radius: 8px; font-size: 0.65rem; font-weight: 700;">10</span></button>
       <button class="floor-tab" onclick="switchSignageTab('events')" id="tab-btn-events" style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 14px;">📅 Events Schedule <span id="eventsCount" style="background: rgba(56, 189, 248, 0.2); color: var(--accent-cyan); padding: 1px 5px; border-radius: 8px; font-size: 0.65rem; font-weight: 700;">0</span></button>
-      <button class="floor-tab" onclick="switchSignageTab('telemetry')" id="tab-btn-telemetry" style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; padding: 6px 14px;">🤖 RoboDog Telemetry</button>
     </div>
 
     <!-- Signage Main Body -->
@@ -1050,60 +1654,14 @@
 
         <!-- Map Sidebar / Route Info -->
         <div class="signage-sidebar" style="display: flex; flex-direction: column; gap: 16px;">
-          <!-- Dog Status / Telemetry -->
-          <div class="telemetry-panel">
-            <div class="telemetry-title">RoboDog Concierge Telemetry</div>
-            <div class="telemetry-grid">
-              <div class="telemetry-item">
-                <span class="telemetry-label">Status</span>
-                <span class="telemetry-value" id="dogStatusVal">Idle (Charging)</span>
-              </div>
-              <div class="telemetry-item">
-                <span class="telemetry-label">Position</span>
-                <span class="telemetry-value" id="dogPositionVal">Floor 4: 75.0, 100.0</span>
-              </div>
-              <div class="telemetry-item">
-                <span class="telemetry-label">Battery</span>
-                <span class="telemetry-value" id="dogBatteryVal">100% (Charged)</span>
-              </div>
-              <div class="telemetry-item">
-                <span class="telemetry-label">Yaw Angle</span>
-                <span class="telemetry-value" id="dogYawVal">3.14 rad</span>
-              </div>
-            </div>
-          </div>
-
           <!-- Idle banner — visible when no destination is active -->
-          <div id="signageIdle" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;text-align:center;">
-            <div style="font-size:2.2rem;font-weight:800;color:#fa9740;letter-spacing:-1px;line-height:1.1;">Welcome to HOIV Vienna</div>
-            <div style="font-size:0.95rem;color:var(--text-secondary);">Laika is ready to guide your guests</div>
-            <div style="margin-top:8px;padding:10px 18px;border-radius:10px;background:var(--card-bg);border:1px solid var(--border-color);display:flex;align-items:center;gap:18px;">
-              <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
-                <span style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-secondary);">WiFi</span>
-                <span style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">Start Hack x HOIV</span>
-              </div>
-              <div style="width:1px;height:28px;background:var(--border-color);"></div>
-              <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
-                <span style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-secondary);">Password</span>
-                <span style="font-size:0.85rem;font-weight:700;font-family:monospace;color:#fa9740;">followhoiv</span>
-              </div>
-            </div>
-            <div id="latencyBadge" style="font-size:0.72rem;font-family:monospace;color:var(--text-secondary);margin-top:4px;"></div>
-          </div>
+          <div id="signageIdle" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;text-align:center;"></div>
 
           <!-- Destination Display -->
           <div class="dest-card" id="destCard">
             <div class="dest-floor" id="destFloor">FLOOR 4</div>
             <div class="dest-name" id="destName">Pitch Stage</div>
             <div class="dest-desc" id="destDesc">Main event stage, presentations, demo area.</div>
-          </div>
-
-          <!-- Person Location Card -->
-          <div class="info-card" id="personCard">
-            <div class="info-card-tag" id="personCardTag">PERSON LOOKUP</div>
-            <div class="info-card-name" id="personCardName"></div>
-            <div class="info-card-meta" id="personCardMeta"></div>
-            <span class="info-card-highlight" id="personCardHighlight"></span>
           </div>
 
           <!-- Event Details Card -->
@@ -1115,21 +1673,7 @@
         </div>
       </div>
 
-      <!-- Tab 2: Checked-In People -->
-      <div id="tab-content-people" class="signage-tab-content" style="display: none; flex-direction: column;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-          <h3 style="font-family: var(--font-heading); color: var(--text-primary); font-size: 1.1rem; margin: 0;">👥 Who's at the Venue</h3>
-          <div class="people-filters">
-            <button class="filter-btn active" id="filter-btn-all" onclick="filterPeople('all', this)">All</button>
-            <button class="filter-btn" id="filter-btn-team" onclick="filterPeople('team', this)">Team</button>
-            <button class="filter-btn" id="filter-btn-volunteer" onclick="filterPeople('volunteer', this)">Volunteers</button>
-            <button class="filter-btn" id="filter-btn-guest" onclick="filterPeople('guest', this)">Guests</button>
-          </div>
-        </div>
-        <div class="people-grid" id="peopleGrid">
-          <!-- Populated by JS -->
-        </div>
-      </div>
+
 
       <!-- Tab 3: Upcoming Events -->
       <div id="tab-content-events" class="signage-tab-content" style="display: none; flex-direction: column;">
@@ -1154,7 +1698,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px;">
+        <div class="telemetry-layout">
           <!-- Left Column: Camera Viewport & HUD -->
           <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -1359,6 +1903,13 @@ function toSvgCoords(x, y) {
   return { x, y };
 }
 
+const FLOOR_NAMES = {
+  2: 'Ground & Community',
+  3: 'Coworking & Artist Studios',
+  4: 'Event Spaces & Makerspace',
+  5: 'Acceleration & Private Offices',
+};
+
 const hoivRooms = [
   // Floor 2
   { id: "2f-entrance", name: "Entrance Lobby", floor: 2, x: 10, y: 20, type: "entrance", desc: "Main lobby with reception desk (Ministry of Magic)." },
@@ -1402,26 +1953,37 @@ window.addEventListener("DOMContentLoaded", () => {
     drawMap();
   });
   
+  // Redraw map on resize or orientation change
+  window.addEventListener("resize", drawMap);
+  if (screen.orientation) {
+    screen.orientation.addEventListener("change", drawMap);
+  } else {
+    window.addEventListener("orientationchange", drawMap);
+  }
+  
   // Connect display WebSocket immediately — drives signage without polling
   startDisplayWs();
 
   // Custom signage widgets initializations
   fetchViennaWeather();
   loadEvents();
-  renderPeople("all");
+  loadPeople();
   switchSignageTab("map");
   initTelemetryHUD();
   
-  // Poll weather and events every 10 minutes
+  // Poll weather, events, and people list every 10 minutes
   setInterval(fetchViennaWeather, 600000);
   setInterval(loadEvents, 600000);
+  setInterval(loadPeople, 600000);
 });
 
 // Theme Logic
 function initTheme() {
   const savedTheme = localStorage.getItem("hoiv-theme") || "dark";
   document.documentElement.setAttribute("data-theme", savedTheme);
-  document.getElementById("themeToggleBtn").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+  document.querySelectorAll(".theme-toggle-btn").forEach(btn => {
+    btn.textContent = savedTheme === "dark" ? "☀️" : "🌙";
+  });
 }
 
 function toggleTheme() {
@@ -1429,7 +1991,9 @@ function toggleTheme() {
   const next = current === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next);
   localStorage.setItem("hoiv-theme", next);
-  document.getElementById("themeToggleBtn").textContent = next === "dark" ? "☀️" : "🌙";
+  document.querySelectorAll(".theme-toggle-btn").forEach(btn => {
+    btn.textContent = next === "dark" ? "☀️" : "🌙";
+  });
   drawMap();
 }
 
@@ -1444,46 +2008,90 @@ function setView(viewMode) {
   setTimeout(drawMap, 50);
 }
 
+let highlightedPersonId = null;
+let highlightTimer = null;
+
 // Sample Checked-in People Data
-const samplePeople = [
+let samplePeople = [
   {
-    name: "Alexander Sanchez de la Cerda",
-    role: "Founder & Owner",
+    id: "matheus",
+    name: "Matheus Verweijen",
+    role: "President",
     type: "team",
-    status: "🟢 In Board Room",
+    status: "🟢 Board Room",
     location: "Board Room",
     roomId: "5f-board-room",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face"
+    floor: 5,
+    avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b695e0d7f56482729f11_Untitled%20design-9.avif"
   },
   {
-    name: "Vlad Petrea",
-    role: "Senior Builder",
+    id: "judith",
+    name: "Judith Leonhard",
+    role: "Vice President",
     type: "team",
-    status: "🟢 Coworking",
+    status: "🟢 Coworking Zone A",
     location: "Coworking Zone A",
     roomId: "3f-coworking-a",
-    avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face"
+    floor: 3,
+    avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6a0217779ca6bc4b341_Untitled%20design-10.avif"
   },
   {
-    name: "Gabriel",
-    role: "Robotics Club Lead",
+    id: "jack",
+    name: "Jack Northwood",
+    role: "Head of Finance & Operations",
     type: "team",
-    status: "🛠️ At Makerspace",
-    location: "Makerspace",
-    roomId: "4f-makerspace",
-    avatar: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&h=150&fit=crop&crop=face"
+    status: "🟢 Private Office 1",
+    location: "Private Office 1",
+    roomId: "5f-private-office-1",
+    floor: 5,
+    avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6ad29c133d881aecf81_Untitled%20design-11.avif"
   },
   {
-    name: "Sarah Chen",
-    role: "Artist in Residence",
+    id: "santino",
+    name: "Santino Schrader",
+    role: "Head of People",
     type: "team",
-    membership: "HOIV Art Salon",
-    status: "🎨 Painting",
-    location: "Artist Studio 1",
-    roomId: "3f-studio-01",
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop&crop=face"
+    status: "🟢 Founders Lounge",
+    location: "Founders Lounge",
+    roomId: "2f-lounge",
+    floor: 2,
+    avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6b9030b4da61eccbbd6_Untitled%20design-13.avif"
   },
   {
+    id: "lena",
+    name: "Lena Krutzler",
+    role: "Head of Marketing",
+    type: "team",
+    status: "🟢 HOIV Cafe",
+    location: "HOIV Cafe",
+    roomId: "2f-cafe",
+    floor: 2,
+    avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6c44872d03160bd2c83_Untitled%20design-14.avif"
+  },
+  {
+    id: "sinah",
+    name: "Sinah Lange",
+    role: "Head of Events",
+    type: "team",
+    status: "🟢 Pitch Stage",
+    location: "Pitch Stage",
+    roomId: "4f-pitch-stage",
+    floor: 4,
+    avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6cd9e982a005aefb74d_Untitled%20design-15.avif"
+  },
+  {
+    id: "constantin",
+    name: "Constantin Ahlgrimm-Siess",
+    role: "Head of Partnerships",
+    type: "team",
+    status: "🟢 Networking Lounge",
+    location: "Networking Lounge",
+    roomId: "4f-networking",
+    floor: 4,
+    avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6d5b8162da4bb6dfa74_Untitled%20design-12.avif"
+  },
+  {
+    id: "marcus",
     name: "Marcus",
     role: "Community Manager",
     type: "volunteer",
@@ -1494,6 +2102,7 @@ const samplePeople = [
     avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face"
   },
   {
+    id: "elena",
     name: "Elena",
     role: "Acceleration Coach",
     type: "team",
@@ -1503,6 +2112,7 @@ const samplePeople = [
     avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&h=150&fit=crop&crop=face"
   },
   {
+    id: "lukas",
     name: "Lukas K.",
     role: "Startup Founder",
     type: "guest",
@@ -1513,6 +2123,7 @@ const samplePeople = [
     avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&h=150&fit=crop&crop=face"
   },
   {
+    id: "michael",
     name: "Michael R.",
     role: "Freelance Developer",
     type: "guest",
@@ -1523,6 +2134,7 @@ const samplePeople = [
     avatar: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&h=150&fit=crop&crop=face"
   },
   {
+    id: "anna",
     name: "Anna Mueller",
     role: "Event Volunteer",
     type: "volunteer",
@@ -1533,6 +2145,7 @@ const samplePeople = [
     avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face"
   },
   {
+    id: "david",
     name: "David Weber",
     role: "Technical Support",
     type: "volunteer",
@@ -1542,6 +2155,22 @@ const samplePeople = [
     avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop&crop=face"
   }
 ];
+
+async function loadPeople() {
+  try {
+    const res = await fetch(API + "/api/v1/people");
+    if (!res.ok) throw new Error("Failed to fetch people");
+    const data = await res.json();
+    if (data && data.people && data.people.length > 0) {
+      samplePeople = data.people;
+    }
+  } catch (err) {
+    console.error("Error loading people from backend, using fallback:", err);
+  }
+  const activeFilterBtn = document.querySelector(".people-filters .filter-btn.active");
+  const activeFilter = activeFilterBtn ? activeFilterBtn.id.replace("filter-btn-", "") : "all";
+  renderPeople(activeFilter);
+}
 
 // Time Logic (Vienna, Austria Timezone Support)
 function initTime() {
@@ -1999,30 +2628,102 @@ function toggleDevMode() {
   renderTranscript();
 }
 
+let _destModalTimer = null;
 function showDest(d) {
   if (d.id === lastDestId) return;
   lastDestId = d.id;
 
-  document.getElementById("destFloor").textContent = "Floor " + d.floor;
-  document.getElementById("destName").textContent  = d.name;
-  document.getElementById("destDesc").textContent  = d.description || "";
-  destCard.classList.add("visible");
-  const idleBanner = document.getElementById("signageIdle");
-  if (idleBanner) idleBanner.style.display = "none";
+  const TYPE_LABELS = { room: '📍 Room', person: '👤 Person', event: '🎯 Event' };
+  document.getElementById('destModalBadge').textContent = TYPE_LABELS[d.type] || '📍 Destination';
+  document.getElementById('destModalName').textContent  = d.name || '';
+  document.getElementById('destModalDesc').textContent  = d.description || '';
+  document.getElementById('destModalFloorNum').textContent  = d.floor || '';
+  document.getElementById('destModalFloorName').textContent = FLOOR_NAMES[d.floor] || `Floor ${d.floor}`;
+  document.getElementById('destModalLatency').textContent =
+    d.latency_ms != null ? `Live · ${d.latency_ms}ms` : '';
 
-  // Hide other info cards when navigating to a destination
-  document.getElementById("personCard").classList.remove("visible");
-  document.getElementById("eventCard").classList.remove("visible");
+  const bar = document.getElementById('destModalBar');
+  bar.style.transition = 'none';
+  bar.style.transform = 'scaleX(1)';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    bar.style.transition = 'transform 12s linear';
+    bar.style.transform = 'scaleX(0)';
+  }));
+
+  dismissModal('eventModal');
+  dismissModal('imageModal');
+  document.getElementById('destModal').classList.add('visible');
+  if (_destModalTimer) clearTimeout(_destModalTimer);
+  _destModalTimer = setTimeout(() => dismissModal('destModal'), 12000);
 
   const room = hoivRooms.find(r => r.id === d.id);
-  if (room) {
-    animateDogTo(room.x, room.y, room.floor, room.yaw || 0);
-  } else {
-    animateDogTo(75, 100, 4, 3.14);
+  if (room) animateDogTo(room.x, room.y, room.floor, room.yaw || 0);
+  else animateDogTo(75, 100, 4, 3.14);
+}
+
+function toggleLatencyPanel(e) {
+  e.stopPropagation();
+  document.getElementById('latencyPanel').classList.toggle('open');
+}
+document.addEventListener('click', () => {
+  document.getElementById('latencyPanel').classList.remove('open');
+});
+
+function updateLatencyBadge(latency_ms, breakdown) {
+  const badge = document.getElementById('latencyBadge');
+  if (!badge) return;
+
+  // Update main label (first text node — before the panel div)
+  badge.childNodes[0].textContent = `⚡ ${latency_ms}ms `;
+
+  // Color class
+  badge.classList.remove('lat-fast', 'lat-ok', 'lat-slow');
+  if (latency_ms < 300)       badge.classList.add('lat-fast');
+  else if (latency_ms < 800)  badge.classList.add('lat-ok');
+  else                         badge.classList.add('lat-slow');
+
+  // Breakdown rows
+  if (breakdown) {
+    const show = (rowId, valId, val) => {
+      const row = document.getElementById(rowId);
+      if (row) row.style.display = val != null ? 'flex' : 'none';
+      const el = document.getElementById(valId);
+      if (el && val != null) el.textContent = `${val}ms`;
+    };
+    show('latRowLookup',   'latValLookup',   breakdown.lookup_ms);
+    show('latRowExternal', 'latValExternal', breakdown.external_ms);
+    const total = document.getElementById('latValTotal');
+    if (total) total.textContent = `${breakdown.total_ms ?? latency_ms}ms`;
   }
 }
 
+function dismissModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('visible');
+}
+
+let _imageModalTimer = null;
+function showImageModal(url) {
+  const img = document.getElementById('imageModalImg');
+  img.src = url;
+  dismissModal('destModal');
+  dismissModal('eventModal');
+  document.getElementById('imageModal').classList.add('visible');
+  if (_imageModalTimer) clearTimeout(_imageModalTimer);
+  _imageModalTimer = setTimeout(() => dismissModal('imageModal'), 20000);
+}
+
+let _toastTimer = null;
+function showSearchToast(answer) {
+  document.getElementById('searchToastText').textContent = answer;
+  const toast = document.getElementById('searchToast');
+  toast.classList.add('visible');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => toast.classList.remove('visible'), 8000);
+}
+
 let welcomeTimer = null;
+let _pulseResetTimer = null;
 function showWelcome(d) {
   const overlay = document.getElementById("welcomeOverlay");
   document.getElementById("welcomeName").textContent = d.name || "Guest";
@@ -2051,20 +2752,72 @@ function showWelcome(d) {
 }
 
 function showPersonCard(d) {
-  const card = document.getElementById("personCard");
-  document.getElementById("personCardTag").textContent = d.checked_in ? "✅ CHECKED IN TODAY" : "📋 STAFF DIRECTORY";
-  document.getElementById("personCardName").textContent = d.name || "";
+  // Populate the overlay elements
+  const overlay = document.getElementById("personOverlay");
+  const avatarEl = document.getElementById("personOverlayAvatar");
+  const tagEl = document.getElementById("personOverlayTag");
+  const nameEl = document.getElementById("personOverlayName");
+  const metaEl = document.getElementById("personOverlayMeta");
+  const highlightEl = document.getElementById("personOverlayHighlight");
+  const progressBar = document.getElementById("personOverlayProgressBar");
+
+  avatarEl.src = d.avatar || "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b695e0d7f56482729f11_Untitled%20design-9.avif";
+  tagEl.textContent = d.checked_in ? "✅ CHECKED IN TODAY" : "📋 STAFF DIRECTORY";
+  nameEl.textContent = d.name || "";
   const title = d.title ? `${d.title}` : "";
   const location = d.room ? `${d.room}` + (d.floor ? `, Floor ${d.floor}` : "") : "";
-  document.getElementById("personCardMeta").textContent = [title, location].filter(Boolean).join(" · ");
-  document.getElementById("personCardHighlight").textContent = d.checked_in ? "In the building today" : (d.floor ? `Usually Floor ${d.floor}` : "");
-  card.classList.add("visible");
+  metaEl.textContent = [title, location].filter(Boolean).join(" · ");
+  highlightEl.textContent = d.checked_in ? "In the building today" : (d.floor ? `Usually Floor ${d.floor}` : "");
 
-  // Hide dest card + event card
-  destCard.classList.remove("visible");
-  document.getElementById("eventCard").classList.remove("visible");
-  const _ib1 = document.getElementById("signageIdle");
-  if (_ib1) _ib1.style.display = "flex";
+  // Show the overlay
+  overlay.classList.add("visible");
+
+  const pulseCircle = document.querySelector('#dogAvatar .dog-pulse');
+  if (pulseCircle) {
+    if (_pulseResetTimer) clearTimeout(_pulseResetTimer);
+    pulseCircle.style.stroke = '#38bdf8';
+    pulseCircle.classList.add('dog-pulse-person');
+    _pulseResetTimer = setTimeout(() => {
+      pulseCircle.style.stroke = '';
+      pulseCircle.classList.remove('dog-pulse-person');
+    }, 20000);
+  }
+
+  // Animate the progress bar (6s dismiss)
+  progressBar.style.transition = "none";
+  progressBar.style.transform = "scaleX(1)";
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      progressBar.style.transition = "transform 6s linear";
+      progressBar.style.transform = "scaleX(0)";
+    });
+  });
+
+  if (welcomeTimer) clearTimeout(welcomeTimer);
+  welcomeTimer = setTimeout(() => {
+    overlay.classList.remove("visible");
+    if (_pulseResetTimer) clearTimeout(_pulseResetTimer);
+    const pc = document.querySelector('#dogAvatar .dog-pulse');
+    if (pc) { pc.style.stroke = ''; pc.classList.remove('dog-pulse-person'); }
+  }, 6000);
+
+  // Click to dismiss early
+  overlay.onclick = () => {
+    overlay.classList.remove("visible");
+    if (welcomeTimer) clearTimeout(welcomeTimer);
+    if (_pulseResetTimer) clearTimeout(_pulseResetTimer);
+    const pc = document.querySelector('#dogAvatar .dog-pulse');
+    if (pc) { pc.style.stroke = ''; pc.classList.remove('dog-pulse-person'); }
+  };
+
+  // Highlight person on map with custom pulse halo
+  highlightedPersonId = d.id || d.name || null;
+  if (highlightTimer) clearTimeout(highlightTimer);
+  // Auto clear highlight after 15 seconds
+  highlightTimer = setTimeout(() => {
+    highlightedPersonId = null;
+    drawMap();
+  }, 15000);
 
   // Navigate map to their location if coordinates are known
   if (d.x !== null && d.x !== undefined && d.y !== null && d.y !== undefined && d.floor) {
@@ -2073,29 +2826,32 @@ function showPersonCard(d) {
   }
 }
 
+let _eventModalTimer = null;
 function showEventCard(d) {
-  const card = document.getElementById("eventCard");
-  document.getElementById("eventCardName").textContent = d.name || "";
+  document.getElementById('eventModalName').textContent = d.name || '';
   const parts = [];
   if (d.floor) parts.push(`Floor ${d.floor}`);
   if (d.room) parts.push(d.room);
-  if (d.start_time || d.end_time) parts.push(`${d.start_time || ""}${d.end_time ? " – " + d.end_time : ""}`);
+  if (d.start_time || d.end_time) parts.push(`${d.start_time || ''}${d.end_time ? ' – ' + d.end_time : ''}`);
   if (d.organizer) parts.push(`By ${d.organizer}`);
   if (d.description) parts.push(d.description);
-  document.getElementById("eventCardMeta").textContent = parts.join(" · ");
-  card.classList.add("visible");
+  document.getElementById('eventModalMeta').textContent = parts.join(' · ');
 
-  // Hide dest card + person card
-  destCard.classList.remove("visible");
-  document.getElementById("personCard").classList.remove("visible");
-  const _ib2 = document.getElementById("signageIdle");
-  if (_ib2) _ib2.style.display = "flex";
+  const bar = document.getElementById('eventModalBar');
+  bar.style.transition = 'none';
+  bar.style.transform = 'scaleX(1)';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    bar.style.transition = 'transform 10s linear';
+    bar.style.transform = 'scaleX(0)';
+  }));
 
-  // Navigate map to event location
-  if (d.x !== null && d.x !== undefined && d.floor) {
-    switchMapFloor(d.floor);
-    setTimeout(drawMap, 50);
-  }
+  dismissModal('destModal');
+  dismissModal('imageModal');
+  document.getElementById('eventModal').classList.add('visible');
+  if (_eventModalTimer) clearTimeout(_eventModalTimer);
+  _eventModalTimer = setTimeout(() => dismissModal('eventModal'), 10000);
+
+  if (d.floor) { switchMapFloor(d.floor); setTimeout(drawMap, 50); }
 }
 
 // Conversation WebSocket connection
@@ -2245,15 +3001,14 @@ function startDisplayWs() {
     try {
       const d = JSON.parse(data);
       if (!d) return;
-      if (d.event === "destination") showDest(d);
-      else if (d.event === "welcome") showWelcome(d);
-      else if (d.event === "person") showPersonCard(d);
+      if (d.event === "destination")        showDest(d);
+      else if (d.event === "welcome")       showWelcome(d);
+      else if (d.event === "person")        showPersonCard(d);
       else if (d.event === "event_details") showEventCard(d);
-      else if (d.name) showDest(d); // legacy fallback
-      if (d.latency_ms != null) {
-        const badge = document.getElementById("latencyBadge");
-        if (badge) badge.textContent = `⚡ ${d.latency_ms} ms`;
-      }
+      else if (d.event === "show_image")    showImageModal(d.url);
+      else if (d.event === "web_search_result") showSearchToast(d.answer);
+      else if (d.name)                      showDest(d);
+      if (d.latency_ms != null) updateLatencyBadge(d.latency_ms, d.latency_breakdown ?? null);
     } catch {}
   };
 
@@ -3074,6 +3829,18 @@ function drawMap() {
       bgCircle.setAttribute("fill", "#111116");
       gAvatar.appendChild(bgCircle);
 
+      // Highlight pulse effect if this person is queried/highlighted
+      const isHighlighted = (highlightedPersonId && (p.id === highlightedPersonId || p.name.toLowerCase().includes(highlightedPersonId.toLowerCase())));
+      if (isHighlighted) {
+        const pulseCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        pulseCircle.setAttribute("r", radius + 4);
+        pulseCircle.setAttribute("fill", "none");
+        pulseCircle.setAttribute("stroke", "var(--accent-color)");
+        pulseCircle.setAttribute("stroke-width", "1.5");
+        pulseCircle.setAttribute("class", "dog-pulse");
+        gAvatar.appendChild(pulseCircle);
+      }
+
       // Image
       const img = document.createElementNS("http://www.w3.org/2000/svg", "image");
       img.setAttribute("href", p.avatar);
@@ -3100,23 +3867,7 @@ function drawMap() {
       // Click callback
       gAvatar.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (currentViewMode === "dual") {
-          switchSignageTab("people");
-        }
-        const cards = document.querySelectorAll(".person-card");
-        cards.forEach(card => {
-          if (card.innerHTML.includes(p.name)) {
-            card.style.transform = "scale(1.05)";
-            card.style.borderColor = "var(--accent-color)";
-            card.style.boxShadow = "0 0 15px rgba(250, 151, 64, 0.4)";
-            card.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            setTimeout(() => {
-              card.style.transform = "none";
-              card.style.borderColor = "var(--border-color)";
-              card.style.boxShadow = "none";
-            }, 2000);
-          }
-        });
+        showPersonCard(p);
       });
 
       mapSvg.appendChild(gAvatar);
@@ -3155,6 +3906,53 @@ function getRoomIcon(type) {
 }
 </script>
 
+<!-- Image Lightbox -->
+<div id="imageModal" onclick="dismissModal('imageModal')">
+  <img id="imageModalImg" src="" alt="Signage image">
+  <div id="imageModalDismiss">Tap anywhere to dismiss</div>
+</div>
+
+<!-- Web Search Toast -->
+<div id="searchToast">
+  <div class="toast-icon">🔍</div>
+  <div class="toast-text" id="searchToastText"></div>
+</div>
+
+<!-- Destination Modal -->
+<div id="destModal" onclick="dismissModal('destModal')">
+  <div class="dest-modal-card" onclick="event.stopPropagation()">
+    <div class="dest-modal-badge" id="destModalBadge">📍 Room</div>
+    <div class="dest-modal-name" id="destModalName"></div>
+    <div class="dest-modal-desc" id="destModalDesc"></div>
+    <div class="dest-modal-floor">
+      <div class="dest-modal-floor-num" id="destModalFloorNum"></div>
+      <div class="dest-modal-divider"></div>
+      <div>
+        <div class="dest-modal-floor-label">Floor</div>
+        <div class="dest-modal-floor-name" id="destModalFloorName"></div>
+      </div>
+      <div class="dest-modal-divider"></div>
+      <div class="dest-modal-arrow">↑</div>
+    </div>
+    <div class="dest-modal-progress">
+      <div class="dest-modal-progress-bar" id="destModalBar"></div>
+    </div>
+    <div class="dest-modal-latency" id="destModalLatency"></div>
+  </div>
+</div>
+
+<!-- Event Modal -->
+<div id="eventModal" onclick="dismissModal('eventModal')">
+  <div class="event-modal-card" onclick="event.stopPropagation()">
+    <div class="event-modal-badge">🎯 Event</div>
+    <div class="event-modal-name" id="eventModalName"></div>
+    <div class="event-modal-meta" id="eventModalMeta"></div>
+    <div class="event-modal-progress">
+      <div class="event-modal-progress-bar" id="eventModalBar"></div>
+    </div>
+  </div>
+</div>
+
 <!-- Welcome Overlay -->
 <div id="welcomeOverlay">
   <div class="welcome-popup">
@@ -3166,6 +3964,29 @@ function getRoomIcon(type) {
       <div class="welcome-progress-bar" id="welcomeProgressBar"></div>
     </div>
   </div>
+</div>
+
+<!-- Person Overlay -->
+<div id="personOverlay">
+  <div class="welcome-popup" style="display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 40px;">
+    <div style="position: relative;">
+      <img id="personOverlayAvatar" src="" style="width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid var(--accent-color); box-shadow: 0 0 20px rgba(250,151,64,0.3);" onerror="this.src='https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b695e0d7f56482729f11_Untitled%20design-9.avif';" />
+    </div>
+    <div id="personOverlayTag" style="font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; color: var(--accent-color); text-transform: uppercase; background: rgba(250,151,64,0.1); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(250,151,64,0.2); margin-top: 4px;">✅ CHECKED IN TODAY</div>
+    <div id="personOverlayName" style="font-size: 1.8rem; font-weight: 800; color: var(--text-primary); font-family: var(--font-heading); margin-top: -2px;"></div>
+    <div id="personOverlayMeta" style="font-size: 1rem; color: var(--text-secondary); line-height: 1.4; max-width: 380px;"></div>
+    <div id="personOverlayHighlight" style="font-size: 0.82rem; font-weight: 600; color: var(--accent-cyan); margin-top: -2px;">In the building today</div>
+    <div class="welcome-progress" style="width: 100%; height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; margin-top: 10px;">
+      <div id="personOverlayProgressBar" class="welcome-progress-bar" style="height: 100%; width: 100%; background: var(--accent-color); transform-origin: left; transform: scaleX(1);"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Orientation Hint Overlay -->
+<div id="orientationHint" class="orientation-hint">
+  <div class="rotate-icon">📱🔄</div>
+  <h2 style="font-size: 1.5rem; margin: 0 0 8px 0; color: var(--accent-color);">Rotate Your Device</h2>
+  <p>For the best digital signage display experience, please rotate your device to landscape mode.</p>
 </div>
 
 <!-- Dog stand-in camera PiP — signage-only -->
@@ -3229,6 +4050,7 @@ function getRoomIcon(type) {
   const DEFAULT = 'http://10.10.42.241:4747';
   const LS_KEY  = 'laika_cam_base_url';
   const img     = document.getElementById('dogPipImg');
+  let bust = 0;
 
   function connectStream() {
     img.src = '/dog/cam-stream?b=' + Date.now();
@@ -3305,6 +4127,45 @@ function getRoomIcon(type) {
       body: JSON.stringify({url})
     });
     closePipSettings();
+  };
+})();
+</script>
+<script>
+(function dogDotOverlay(){
+  if (!document.body.classList.contains('view-signage')) return;
+  const dot = document.createElement('div');
+  dot.id = 'dogDot';
+  dot.style.cssText = `
+    position: fixed; width: 14px; height: 14px; border-radius: 50%;
+    background: #fa9740; box-shadow: 0 0 12px rgba(250,151,64,0.8);
+    transform: translate(-50%, -50%); pointer-events: none; z-index: 999;
+    transition: left 120ms linear, top 120ms linear, opacity 200ms linear;
+    opacity: 0;
+  `;
+  document.body.appendChild(dot);
+
+  const pip = document.getElementById('dogPip');
+
+  function place(x, y) {
+    const box = (pip ? pip.getBoundingClientRect()
+                      : { left: 24, top: 24, width: 200, height: 150 });
+    const px = box.left + box.width  * 0.5 + Math.max(-1, Math.min(1, x / 8)) * (box.width  * 0.45);
+    const py = box.top  + box.height * 0.5 - Math.max(-1, Math.min(1, y / 8)) * (box.height * 0.45);
+    dot.style.left = px + 'px';
+    dot.style.top  = py + 'px';
+    dot.style.opacity = '1';
+  }
+
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/ws/display`);
+  ws.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m.type === 'dog_state') {
+        if (m.stale) { dot.style.opacity = '0.25'; }
+        place(m.x || 0, m.y || 0);
+      }
+    } catch {}
   };
 })();
 </script>

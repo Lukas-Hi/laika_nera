@@ -104,11 +104,33 @@ End-to-end ring-to-display target: **< 500 ms** — live latency shown on the si
 | WebSocket broadcast | < 5 ms (LAN) |
 | Browser DOM update | < 16 ms |
 
+## Demo modes
+
+Laika has three modes, selected by env vars:
+
+| Mode  | `GO2_WS_URL`              | `DOG_CAMERA_ENABLED` | `FOXGLOVE_SIM` | Camera source                       | Use                       |
+|-------|---------------------------|----------------------|----------------|-------------------------------------|---------------------------|
+| stub  | `stub`                    | `0`                  | `0`            | none                                | offline dev / CI          |
+| phone | `ws://localhost:8765` *   | `1` (default)        | `1` (Task 6+)  | Iriun virtual webcam                | hackathon demo            |
+| go2   | `ws://<robot-ip>:8765`    | `0`                  | `0`            | `http://<robot-ip>:8080/latest.jpg` | HOIV deployment           |
+
+\* Default when `GO2_WS_URL` is unset.
+
+### Phone-as-dog setup
+
+1. Install **Iriun Webcam** on the Android phone, run it; install the Iriun macOS client and confirm the phone shows up as a virtual webcam.
+2. `IRIUN_DEVICE_INDEX` defaults to `0`; bump it (e.g. `IRIUN_DEVICE_INDEX=1`) if a different webcam shows up.
+3. Open `http://<laptop-ip>:8000/static/dog.html` on the phone in Chrome.
+4. Tap **Grant sensors**, then tap **Set origin** while facing the building's front entrance — that becomes map +x.
+5. Open the signage screen at `http://<laptop-ip>:8000/static/index.html?view=signage` on a second laptop. You'll see the phone's camera as a PiP and a moving orange dot as the phone walks.
+
+### Real-robot setup
+
+Set `GO2_WS_URL=ws://<robot-ip>:8765` and `FOXGLOVE_SIM=0`. Restart the backend — no other code changes.
+
 ## Go2 Integration
 
-Set `GO2_WS_URL=ws://<robot-ip>:8765` when on the robot's Wi-Fi.
-Navigation goals use the Foxglove WebSocket bridge with CDR-encoded `geometry_msgs/PoseStamped`.
-When `GO2_WS_URL` is unset the goal is logged only (stub mode).
+Foxglove WebSocket Protocol v1, `geometry_msgs/PoseStamped` published on `/goal_pose` with `frame_id="map"`. Compatible with the official Go2 bridge described in the integration guide. See `backend/go2_client.py::Go2Client`.
 
 ## Tests
 ```bash

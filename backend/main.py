@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import random
 import re
 import time
 from contextlib import asynccontextmanager
@@ -26,6 +27,47 @@ from backend.schedule import get_current_and_next
 load_dotenv()
 
 logger = logging.getLogger(__name__)
+
+_BOARD_MEMBER_IDS = ["matheus", "judith", "jack", "santino", "lena", "sinah", "constantin"]
+
+
+async def simulate_people_movement():
+    rooms = list(_directory._rooms.keys())
+    board_member_ids = _BOARD_MEMBER_IDS
+    
+    while True:
+        try:
+            await asyncio.sleep(15)
+            member_id = random.choice(board_member_ids)
+            if member_id in _directory._people:
+                new_room_id = random.choice(rooms)
+                room = _directory._rooms[new_room_id]
+                _directory._people[member_id]["location"] = new_room_id
+                _directory._people[member_id]["floor"] = room["floor"]
+                
+                payload = {
+                    "event": "people_update",
+                    "people": [
+                        {
+                            "id": p_id,
+                            "name": p["name"],
+                            "role": p["title"],
+                            "type": "team",
+                            "status": f"🟢 { _directory._rooms[p['location']]['name'] }" if p["location"] in _directory._rooms else "🟢 Present",
+                            "location": _directory._rooms[p["location"]]["name"] if p["location"] in _directory._rooms else "",
+                            "roomId": p["location"],
+                            "floor": p["floor"],
+                            "avatar": p.get("avatar", "")
+                        }
+                        for p_id, p in _directory._people.items()
+                        if p_id in board_member_ids
+                    ]
+                }
+                await _broadcast(payload)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.error(f"Error in simulated movement: {e}")
 
 
 _ip_cam_url: str = os.environ.get("IP_CAM_URL", "http://10.10.42.241:4747")
@@ -108,18 +150,34 @@ async def lifespan(app_: FastAPI):
             "PUBLIC_BASE_URL not set — monitor created without webhook. "
             "Set PUBLIC_BASE_URL (e.g. ngrok URL) to receive change events."
         )
-    # Run in thread pool — CLI subprocess, don't block event loop
     asyncio.get_event_loop().run_in_executor(
         None, firecrawl_service.setup_monitor, webhook_url
     )
-    
-    cam_task = asyncio.create_task(ip_camera_grab_loop())
+    global _foxglove_sim
+    if os.environ.get("FOXGLOVE_SIM", "0") == "1":
+        try:
+            from backend.foxglove_sim import FoxgloveSim
+            _foxglove_sim = FoxgloveSim(
+                host=os.environ.get("FOXGLOVE_SIM_HOST", "0.0.0.0"),
+                port=int(os.environ.get("FOXGLOVE_SIM_PORT", "8765")),
+            )
+            await _foxglove_sim.start()
+        except Exception as e:
+            logger.warning("foxglove_sim failed to start: %s", e)
+            _foxglove_sim = None
+
+    movement_task = asyncio.create_task(simulate_people_movement())
+    ip_cam_task = asyncio.create_task(ip_camera_grab_loop())
     yield
-    cam_task.cancel()
+    movement_task.cancel()
+    ip_cam_task.cancel()
     try:
-        await cam_task
-    except asyncio.CancelledError:
+        await asyncio.gather(movement_task, ip_cam_task, return_exceptions=True)
+    except Exception:
         pass
+
+    if _foxglove_sim is not None:
+        await _foxglove_sim.stop()
 
 
 app = FastAPI(title="Laika Voice Concierge", lifespan=lifespan)
@@ -139,6 +197,7 @@ _last_update: Optional[str] = None
 _last_latency_ms: Optional[float] = None
 _guest_registry: dict[str, dict] = {}   # name_lower → {visitor_type, last_seen}
 _ws_clients: list[WebSocket] = []
+_dog_goal_clients: list[WebSocket] = []
 
 _VISITOR_DESTINATIONS: dict[str, str] = {
     "hackathon": "Pitch Stage",
@@ -167,13 +226,18 @@ class ShowEventRequest(BaseModel):
 class WebSearchRequest(BaseModel):
     query: str
 
+class ShowImageRequest(BaseModel):
+    image_key: str
+
+_IMAGE_MAP: dict[str, str] = {
+    "schedule_day1": "data/images/schedule_day1.webp",
+    "schedule_day2": "data/images/schedule_day2.webp",
+    "wifi":          "data/images/wifi.webp",
+    "map_full":      "data/images/map_full.webp",
+}
+
 
 # ── Display WebSocket ─────────────────────────────────────────────────────────
-
-@app.get("/display")
-async def display_page():
-    return FileResponse(str(_FRONTEND / "display.html"))
-
 
 @app.websocket("/ws/display")
 async def display_ws(ws: WebSocket):
@@ -207,6 +271,225 @@ async def _broadcast(payload: dict) -> None:
             _ws_clients.remove(ws)
 
 
+# ── Dog stand-in (phone IMU + camera) ─────────────────────────────────────────
+
+from fastapi.responses import Response, StreamingResponse
+from backend.dog_state import state as _dog_state
+
+
+_foxglove_sim: Optional[Any] = None
+_ip_cam_url: str = os.environ.get("IP_CAM_URL", "http://10.10.42.241:4747")
+_ip_cam_status: str = "offline"
+
+_latest_ip_cam_frame: Optional[bytes] = None
+_latest_ip_cam_time: float = 0.0
+
+
+async def ip_camera_grab_loop():
+    global _latest_ip_cam_frame, _latest_ip_cam_time, _ip_cam_status
+    last_url = None
+    while True:
+        url = _ip_cam_url
+        if not url.endswith("/video"):
+            url = f"{url}/video"
+        last_url = url
+        logger.info(f"Connecting to IP camera MJPEG stream at {url}...")
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                async with client.stream("GET", url) as response:
+                    content_type = response.headers.get("content-type", "")
+                    if "text/html" in content_type:
+                        logger.warning("DroidCam is busy/connected to another client.")
+                        _ip_cam_status = "busy"
+                        await asyncio.sleep(1.0)
+                        continue
+
+                    if response.status_code != 200:
+                        logger.warning(f"IP camera returned status code {response.status_code}")
+                        _ip_cam_status = "offline"
+                        await asyncio.sleep(2.0)
+                        continue
+                    
+                    _ip_cam_status = "streaming"
+                    buffer = bytearray()
+                    async for chunk in response.aiter_bytes(chunk_size=8192):
+                        current_expected_url = _ip_cam_url
+                        if not current_expected_url.endswith("/video"):
+                            current_expected_url = f"{current_expected_url}/video"
+                        if current_expected_url != last_url:
+                            logger.info("IP camera URL changed, reconnecting...")
+                            break
+                            
+                        buffer.extend(chunk)
+                        
+                        while True:
+                            start_idx = buffer.find(b"\xff\xd8")
+                            if start_idx == -1:
+                                buffer.clear()
+                                break
+                            
+                            end_idx = buffer.find(b"\xff\xd9", start_idx)
+                            if end_idx == -1:
+                                if start_idx > 0:
+                                    del buffer[:start_idx]
+                                break
+                            
+                            jpeg_bytes = bytes(buffer[start_idx:end_idx + 2])
+                            _latest_ip_cam_frame = jpeg_bytes
+                            _latest_ip_cam_time = time.monotonic()
+                            _ip_cam_status = "streaming"
+                            
+                            del buffer[:end_idx + 2]
+                            await asyncio.sleep(0.01)
+                            
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning(f"IP camera stream connection error: {e}")
+            _ip_cam_status = "offline"
+            await asyncio.sleep(2.0)
+
+
+class CamUrlRequest(BaseModel):
+    url: str
+
+
+@app.post("/dog/cam-url")
+async def set_cam_url(req: CamUrlRequest):
+    global _ip_cam_url
+    _ip_cam_url = req.url.rstrip("/")
+    return {"ok": True, "url": _ip_cam_url}
+
+
+@app.get("/dog/cam-url")
+async def get_cam_url():
+    return {"url": _ip_cam_url}
+
+
+@app.get("/dog/cam-frame.jpg")
+async def dog_cam_frame():
+    """Get the latest frame from the IP camera."""
+    if _latest_ip_cam_frame is not None and (time.monotonic() - _latest_ip_cam_time) < 3.0:
+        return Response(content=_latest_ip_cam_frame, media_type="image/jpeg",
+                        headers={"Cache-Control": "no-store"})
+    return Response(status_code=503)
+
+
+@app.get("/dog/cam-stream")
+async def dog_cam_stream(request: Request, max_frames: Optional[int] = None):
+    """Stream live video from the IP camera using multipart/x-mixed-replace."""
+    async def mjpeg_generator():
+        boundary = b"frame"
+        frames_sent = 0
+        while True:
+            if await request.is_disconnected():
+                logger.info("Client disconnected from /dog/cam-stream")
+                break
+            if max_frames is not None and frames_sent >= max_frames:
+                break
+                
+            frame = None
+            if _latest_ip_cam_frame is not None and (time.monotonic() - _latest_ip_cam_time) < 3.0:
+                frame = _latest_ip_cam_frame
+                
+            if frame is not None:
+                yield (
+                    b"--" + boundary + b"\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n"
+                    + frame + b"\r\n"
+                )
+                frames_sent += 1
+                await asyncio.sleep(0.05)
+            else:
+                await asyncio.sleep(0.2)
+                
+    return StreamingResponse(
+        mjpeg_generator(),
+        media_type="multipart/x-mixed-replace; boundary=frame"
+    )
+
+
+@app.get("/dog/cam-status")
+async def get_cam_status():
+    return {"status": _ip_cam_status}
+
+
+@app.post("/dog/cam-override")
+async def post_cam_override():
+    base_url = _ip_cam_url
+    if base_url.endswith("/video"):
+        base_url = base_url[:-6]
+    base_url = base_url.rstrip("/")
+    override_url = f"{base_url}/override"
+    logger.info(f"Manual override requested, sending GET to: {override_url}")
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(override_url)
+            return {"ok": True, "status_code": resp.status_code, "body_snippet": resp.text[:100]}
+    except Exception as e:
+        logger.warning(f"Manual override failed: {e}")
+        return {"ok": False, "error": str(e)}
+
+
+async def _broadcast_dog_goal(payload: dict) -> None:
+    dead: list[WebSocket] = []
+    for ws in list(_dog_goal_clients):
+        try:
+            await ws.send_text(json.dumps(payload))
+        except Exception:
+            dead.append(ws)
+    for ws in dead:
+        if ws in _dog_goal_clients:
+            _dog_goal_clients.remove(ws)
+
+
+@app.websocket("/ws/dog/goal")
+async def dog_goal_ws(ws: WebSocket):
+    """Phone-side dog.html subscribes here to receive 'Heading to X' banners."""
+    await ws.accept()
+    _dog_goal_clients.append(ws)
+    try:
+        while True:
+            await ws.receive_text()  # keepalive
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if ws in _dog_goal_clients:
+            _dog_goal_clients.remove(ws)
+
+
+@app.websocket("/ws/dog/imu")
+async def dog_imu_ws(ws: WebSocket):
+    """Phone-side dog.html streams DeviceMotion + DeviceOrientation samples here."""
+    await ws.accept()
+    try:
+        while True:
+            msg = await ws.receive_json()
+            kind = msg.get("type")
+            if kind == "origin":
+                _dog_state.set_origin(float(msg["alpha"]))
+            elif kind == "imu":
+                alpha = msg.get("alpha")
+                if alpha is None:
+                    continue
+                _dog_state.ingest_imu(
+                    alpha=float(alpha),
+                    ax=float(msg.get("ax", 0.0)),
+                    ay=float(msg.get("ay", 0.0)),
+                    az=float(msg.get("az", 9.81)),
+                )
+                await _broadcast({
+                    "type": "dog_state",
+                    "x": _dog_state.x,
+                    "y": _dog_state.y,
+                    "yaw": _dog_state.yaw,
+                    "battery": _dog_state.battery,
+                    "stale": _dog_state.stale,
+                })
+    except WebSocketDisconnect:
+        pass
+
+
 # ── ElevenLabs session ────────────────────────────────────────────────────────
 
 @app.post("/api/v1/start-session")
@@ -221,6 +504,27 @@ async def start_session():
         )
         resp.raise_for_status()
     return {"signed_url": resp.json()["signed_url"]}
+
+
+@app.get("/api/v1/people")
+async def get_people():
+    board_member_ids = _BOARD_MEMBER_IDS
+    people_list = []
+    for p_id, p in _directory._people.items():
+        if p_id in board_member_ids:
+            room = _directory._rooms.get(p["location"], {})
+            people_list.append({
+                "id": p_id,
+                "name": p["name"],
+                "role": p["title"],
+                "type": "team",
+                "status": f"🟢 {room.get('name', 'Present')}",
+                "location": room.get("name", ""),
+                "roomId": p["location"],
+                "floor": p["floor"],
+                "avatar": p.get("avatar", "")
+            })
+    return {"people": people_list}
 
 
 # ── Tool webhooks ─────────────────────────────────────────────────────────────
@@ -244,17 +548,31 @@ async def webhook_navigate(req: NavigateRequest, background_tasks: BackgroundTas
     _current_destination = payload
     _last_update = datetime.now(timezone.utc).isoformat()
 
-    latency_ms = round((time.monotonic() - t0) * 1000, 1)
-    _last_latency_ms = latency_ms
+    t1 = time.monotonic()
+    lookup_ms = round((t1 - t0) * 1000, 1)
 
-    await _broadcast({**payload, "latency_ms": latency_ms})
+    await _broadcast({**payload,
+        "event": "destination",
+        "latency_ms": lookup_ms,
+        "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
+    })
+    await _broadcast_dog_goal({
+        "type": "goal",
+        "name": match.name,
+        "floor": match.floor,
+        "x":     match.x,
+        "y":     match.y,
+        "yaw":   match.yaw,
+    })
+    total_ms = round((time.monotonic() - t0) * 1000, 1)
+    _last_latency_ms = total_ms
 
     background_tasks.add_task(send_to_screen, match)
     background_tasks.add_task(send_navigation_goal, match)
 
     return {
         "matched":     True,
-        "latency_ms":  latency_ms,
+        "latency_ms":  total_ms,
         **payload,
         "x":   match.x,
         "y":   match.y,
@@ -281,28 +599,68 @@ async def webhook_register_guest(req: RegisterGuestRequest):
 
 @app.post("/webhook/check-person")
 async def webhook_check_person(req: CheckPersonRequest):
+    t0 = time.monotonic()
     match = _directory.fuzzy_match(req.person_name)
     if match is None:
         return {"found": False}
+
+    room_name = match.details.get("room_name") if match.type == "person" else match.description
+    lookup_ms = round((time.monotonic() - t0) * 1000, 1)
+
+    await _broadcast({
+        "event": "person",
+        "name": match.name,
+        "floor": match.floor,
+        "room": room_name,
+        "x": match.x,
+        "y": match.y,
+        "title": match.details.get("title") if match.type == "person" else "",
+        "checked_in": True,
+        "avatar": match.details.get("avatar") if match.type == "person" else "",
+        "latency_ms": lookup_ms,
+        "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
+    })
+
     return {
         "found":      True,
         "name":       match.name,
         "floor":      match.floor,
-        "room":       match.description,
+        "room":       room_name,
         "checked_in": True,
+        "latency_ms": round((time.monotonic() - t0) * 1000, 1),
     }
 
 
 @app.post("/webhook/show-event")
 async def webhook_show_event(req: ShowEventRequest):
+    t0 = time.monotonic()
     match = _directory.fuzzy_match(req.event_query)
     if match is None:
         return {"found": False}
+
+    lookup_ms = round((time.monotonic() - t0) * 1000, 1)
+
+    await _broadcast({
+        "event": "event_details",
+        "name": match.name,
+        "floor": match.floor,
+        "room": match.details.get("room_name") if match.type == "event" else match.name,
+        "start_time": match.details.get("start_time") if match.type == "event" else "",
+        "end_time": match.details.get("end_time") if match.type == "event" else "",
+        "organizer": match.details.get("organizer") if match.type == "event" else "",
+        "description": match.description,
+        "x": match.x,
+        "y": match.y,
+        "latency_ms": lookup_ms,
+        "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
+    })
+
     return {
         "found":       True,
         "name":        match.name,
         "floor":       match.floor,
         "description": match.description,
+        "latency_ms":  round((time.monotonic() - t0) * 1000, 1),
     }
 
 
@@ -311,7 +669,10 @@ async def webhook_show_event(req: ShowEventRequest):
 @app.post("/webhook/web-search")
 async def webhook_web_search(req: WebSearchRequest):
     """ElevenLabs tool: Laika searches the web for anything not in the directory."""
+    t0 = time.monotonic()
     results = await firecrawl_service.search(req.query, limit=3)
+    external_ms = round((time.monotonic() - t0) * 1000, 1)
+
     if not results:
         return {"found": False, "answer": "I couldn't find anything. Try asking at the front desk."}
     # Combine top snippets into a single voice-friendly answer
@@ -319,7 +680,40 @@ async def webhook_web_search(req: WebSearchRequest):
     answer = " — ".join(parts[:2]).strip()
     if not answer:
         answer = results[0].get("url", "")
-    return {"found": True, "answer": answer[:300], "results": results}
+
+    total_ms = round((time.monotonic() - t0) * 1000, 1)
+    await _broadcast({
+        "event": "web_search_result",
+        "answer": answer[:120],
+        "latency_ms": total_ms,
+        "latency_breakdown": {"lookup_ms": None, "external_ms": external_ms, "total_ms": total_ms},
+    })
+    return {"found": True, "answer": answer[:300], "results": results, "latency_ms": total_ms}
+
+
+@app.post("/webhook/show-image")
+async def webhook_show_image(req: ShowImageRequest):
+    """ElevenLabs tool: show a full-screen image on the signage display."""
+    t0 = time.monotonic()
+    path = _IMAGE_MAP.get(req.image_key)
+    if not path:
+        return {"found": False, "image_key": req.image_key}
+    url = f"/static/{path}"
+    lookup_ms = round((time.monotonic() - t0) * 1000, 1)
+    await _broadcast({
+        "event": "show_image",
+        "url": url,
+        "image_key": req.image_key,
+        "latency_ms": lookup_ms,
+        "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
+    })
+    return {"found": True, "image_key": req.image_key, "url": url, "latency_ms": lookup_ms}
+
+
+@app.post("/webhook/current-schedule")
+async def webhook_current_schedule():
+    """ElevenLabs tool: return what's happening now + what's next on the schedule."""
+    return get_current_and_next()
 
 
 @app.post("/webhook/current-schedule")

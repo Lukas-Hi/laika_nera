@@ -60,6 +60,20 @@ def test_webhook_updates_status(mock_go2, mock_yodeck, client):
     assert "Pitch" in data["destination"]["name"]
 
 
+def test_show_image_known_key(client):
+    resp = client.post("/webhook/show-image", json={"image_key": "schedule_day2"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["found"] is True
+    assert "schedule_day2" in data["url"]
+
+
+def test_show_image_unknown_key(client):
+    resp = client.post("/webhook/show-image", json={"image_key": "doesnotexist"})
+    assert resp.status_code == 200
+    assert resp.json()["found"] is False
+
+
 def test_dog_cam_frame_ip_cam_success(client):
     import time
     from backend import main
@@ -67,12 +81,12 @@ def test_dog_cam_frame_ip_cam_success(client):
     orig_time = main._latest_ip_cam_time
     
     try:
-        main._latest_ip_cam_frame = b"fake-frame-bytes"
+        main._latest_ip_cam_frame = b"fake-ip-cam-frame"
         main._latest_ip_cam_time = time.monotonic()
         
         resp = client.get("/dog/cam-frame.jpg")
         assert resp.status_code == 200
-        assert resp.content == b"fake-frame-bytes"
+        assert resp.content == b"fake-ip-cam-frame"
     finally:
         main._latest_ip_cam_frame = orig_frame
         main._latest_ip_cam_time = orig_time
@@ -97,10 +111,6 @@ async def test_ip_camera_grab_loop_success():
     import time
     from backend import main
     
-    url = main._ip_cam_url
-    if not url.endswith("/video"):
-        url = f"{url}/video"
-        
     mjpeg_data = (
         b"--boundary\r\n"
         b"Content-Type: image/jpeg\r\n\r\n"
@@ -108,7 +118,13 @@ async def test_ip_camera_grab_loop_success():
         b"--boundary\r\n"
     )
     
-    respx.get(url).mock(return_value=httpx.Response(200, headers={"Content-Type": "multipart/x-mixed-replace"}, content=mjpeg_data))
+    url = main._ip_cam_url
+    if not url.endswith("/video"):
+        url = f"{url}/video"
+        
+    respx.get(url).mock(
+        return_value=httpx.Response(200, headers={"Content-Type": "multipart/x-mixed-replace"}, content=mjpeg_data)
+    )
     
     orig_frame = main._latest_ip_cam_frame
     orig_time = main._latest_ip_cam_time
