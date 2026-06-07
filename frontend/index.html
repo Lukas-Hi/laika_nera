@@ -2572,9 +2572,8 @@ function showDest(d) {
   document.getElementById('destModalDesc').textContent  = d.description || '';
   document.getElementById('destModalFloorNum').textContent  = d.floor || '';
   document.getElementById('destModalFloorName').textContent = FLOOR_NAMES[d.floor] || `Floor ${d.floor}`;
-  if (d.latency_ms != null) {
-    document.getElementById('destModalLatency').textContent = `Live · ${d.latency_ms}ms`;
-  }
+  document.getElementById('destModalLatency').textContent =
+    d.latency_ms != null ? `Live · ${d.latency_ms}ms` : '';
 
   const bar = document.getElementById('destModalBar');
   bar.style.transition = 'none';
