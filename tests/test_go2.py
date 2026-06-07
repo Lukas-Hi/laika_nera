@@ -14,13 +14,21 @@ def room():
     )
 
 
+@pytest.fixture(autouse=True)
+def _reset_default_client():
+    import backend.go2_client as g
+    g._default_client = None
+    yield
+    g._default_client = None
+
+
 async def test_stub_mode_returns_true(room, monkeypatch):
-    monkeypatch.delenv("GO2_WS_URL", raising=False)
+    monkeypatch.setenv("GO2_WS_URL", "stub")
     assert await send_navigation_goal(room) is True
 
 
 async def test_stub_mode_logs_coordinates(room, monkeypatch, caplog):
-    monkeypatch.delenv("GO2_WS_URL", raising=False)
+    monkeypatch.setenv("GO2_WS_URL", "stub")
     with caplog.at_level(logging.INFO, logger="backend.go2_client"):
         await send_navigation_goal(room)
     assert "75" in caplog.text or "Makerspace" in caplog.text

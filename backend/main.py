@@ -123,6 +123,7 @@ _last_update: Optional[str] = None
 _last_latency_ms: Optional[float] = None
 _guest_registry: dict[str, dict] = {}   # name_lower → {visitor_type, last_seen}
 _ws_clients: list[WebSocket] = []
+_dog_goal_clients: list[WebSocket] = []
 
 _VISITOR_DESTINATIONS: dict[str, str] = {
     "hackathon": "Pitch Stage",
@@ -224,6 +225,33 @@ async def dog_health():
     return _dog_camera.health()
 
 
+async def _broadcast_dog_goal(payload: dict) -> None:
+    dead: list[WebSocket] = []
+    for ws in list(_dog_goal_clients):
+        try:
+            await ws.send_text(json.dumps(payload))
+        except Exception:
+            dead.append(ws)
+    for ws in dead:
+        if ws in _dog_goal_clients:
+            _dog_goal_clients.remove(ws)
+
+
+@app.websocket("/ws/dog/goal")
+async def dog_goal_ws(ws: WebSocket):
+    """Phone-side dog.html subscribes here to receive 'Heading to X' banners."""
+    await ws.accept()
+    _dog_goal_clients.append(ws)
+    try:
+        while True:
+            await ws.receive_text()  # keepalive
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if ws in _dog_goal_clients:
+            _dog_goal_clients.remove(ws)
+
+
 @app.websocket("/ws/dog/imu")
 async def dog_imu_ws(ws: WebSocket):
     """Phone-side dog.html streams DeviceMotion + DeviceOrientation samples here."""
@@ -321,6 +349,14 @@ async def webhook_navigate(req: NavigateRequest, background_tasks: BackgroundTas
         "event": "destination",
         "latency_ms": lookup_ms,
         "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
+    })
+    await _broadcast_dog_goal({
+        "type": "goal",
+        "name": match.name,
+        "floor": match.floor,
+        "x":     match.x,
+        "y":     match.y,
+        "yaw":   match.yaw,
     })
     total_ms = round((time.monotonic() - t0) * 1000, 1)
     _last_latency_ms = total_ms
