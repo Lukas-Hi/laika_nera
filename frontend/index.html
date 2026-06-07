@@ -1064,6 +1064,44 @@
     transform-origin: left; transition: transform linear;
   }
 
+  /* --- Image Lightbox --- */
+  #imageModal {
+    position: fixed; inset: 0; z-index: 999;
+    background: rgba(7,9,14,0.88);
+    backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.35s ease;
+    cursor: pointer;
+  }
+  #imageModal.visible { opacity: 1; pointer-events: auto; }
+  #imageModal img {
+    max-width: 90vw; max-height: 85vh;
+    object-fit: contain; border-radius: 16px;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.7);
+    animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #imageModalDismiss {
+    position: absolute; bottom: 20px;
+    font-size: 12px; color: #334155; letter-spacing: 0.5px;
+  }
+
+  /* --- Web Search Toast --- */
+  #searchToast {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    background: rgba(10,14,22,0.96);
+    border-bottom: 1px solid rgba(250,151,64,0.2);
+    border-left: 3px solid #fa9740;
+    padding: 14px 24px;
+    display: flex; align-items: center; gap: 12px;
+    transform: translateY(-100%);
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  #searchToast.visible { transform: translateY(0); }
+  #searchToast .toast-icon { font-size: 18px; flex-shrink: 0; }
+  #searchToast .toast-text { font-size: 13px; color: #f8fafc; line-height: 1.4; flex: 1; }
+
   .welcome-popup {
     background: linear-gradient(135deg, rgba(250, 151, 64, 0.15), rgba(18, 24, 37, 0.95));
     border: 1px solid rgba(250, 151, 64, 0.4);
@@ -2555,6 +2593,26 @@ function dismissModal(id) {
   if (el) el.classList.remove('visible');
 }
 
+let _imageModalTimer = null;
+function showImageModal(url) {
+  const img = document.getElementById('imageModalImg');
+  img.src = url;
+  dismissModal('destModal');
+  dismissModal('eventModal');
+  document.getElementById('imageModal').classList.add('visible');
+  if (_imageModalTimer) clearTimeout(_imageModalTimer);
+  _imageModalTimer = setTimeout(() => dismissModal('imageModal'), 20000);
+}
+
+let _toastTimer = null;
+function showSearchToast(answer) {
+  document.getElementById('searchToastText').textContent = answer;
+  const toast = document.getElementById('searchToast');
+  toast.classList.add('visible');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => toast.classList.remove('visible'), 8000);
+}
+
 let welcomeTimer = null;
 function showWelcome(d) {
   const overlay = document.getElementById("welcomeOverlay");
@@ -2816,18 +2874,13 @@ function startDisplayWs() {
     try {
       const d = JSON.parse(data);
       if (!d) return;
-      if (d.event === "destination") showDest(d);
-      else if (d.event === "welcome") showWelcome(d);
-      else if (d.event === "person") showPersonCard(d);
+      if (d.event === "destination")        showDest(d);
+      else if (d.event === "welcome")       showWelcome(d);
+      else if (d.event === "person")        showPersonCard(d);
       else if (d.event === "event_details") showEventCard(d);
-      else if (d.event === "people_update" && d.people) {
-        samplePeople = d.people;
-        const activeFilterBtn = document.querySelector(".people-filters .filter-btn.active");
-        const activeFilter = activeFilterBtn ? activeFilterBtn.id.replace("filter-btn-", "") : "all";
-        renderPeople(activeFilter);
-        drawMap();
-      }
-      else if (d.name) showDest(d); // legacy fallback
+      else if (d.event === "show_image")    showImageModal(d.url);
+      else if (d.event === "web_search_result") showSearchToast(d.answer);
+      else if (d.name)                      showDest(d);
       if (d.latency_ms != null) {
         const badge = document.getElementById("latencyBadge");
         if (badge) badge.textContent = `⚡ ${d.latency_ms} ms`;
@@ -3728,6 +3781,18 @@ function getRoomIcon(type) {
   }
 }
 </script>
+
+<!-- Image Lightbox -->
+<div id="imageModal" onclick="dismissModal('imageModal')">
+  <img id="imageModalImg" src="" alt="Signage image">
+  <div id="imageModalDismiss">Tap anywhere to dismiss</div>
+</div>
+
+<!-- Web Search Toast -->
+<div id="searchToast">
+  <div class="toast-icon">🔍</div>
+  <div class="toast-text" id="searchToastText"></div>
+</div>
 
 <!-- Destination Modal -->
 <div id="destModal" onclick="dismissModal('destModal')">
