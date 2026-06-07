@@ -1117,6 +1117,42 @@
     0% { transform: scale(0.8); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
   }
+
+  /* --- Latency Widget --- */
+  #latencyBadge {
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 999px;
+    font-size: 0.72rem; font-family: monospace; font-weight: 600;
+    transition: background 0.3s, color 0.3s;
+    position: relative;
+    user-select: none;
+  }
+  #latencyBadge.lat-fast  { background: rgba(16,185,129,0.12); color: #10b981; }
+  #latencyBadge.lat-ok    { background: rgba(250,151,64,0.12);  color: #fa9740; }
+  #latencyBadge.lat-slow  { background: rgba(239,68,68,0.12);   color: #ef4444; }
+  #latencyPanel {
+    position: absolute; top: calc(100% + 6px); right: 0;
+    background: rgba(10,14,22,0.97);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 12px 16px;
+    min-width: 180px; z-index: 1001;
+    display: none;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    animation: popIn 0.2s cubic-bezier(0.16,1,0.3,1);
+  }
+  #latencyPanel.open { display: block; }
+  .lat-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 0; font-size: 11px; font-family: monospace;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .lat-row:last-child { border-bottom: none; }
+  .lat-row .lat-label { color: #64748b; }
+  .lat-row .lat-val   { font-weight: 600; color: #f8fafc; }
+  .lat-row.lat-total .lat-label { color: #f8fafc; font-weight: 700; }
+  .lat-row.lat-total .lat-val   { font-weight: 800; font-size: 13px; }
+
   .welcome-dog { font-size: 4rem; margin-bottom: 16px; display: block; animation: bounce 1s ease infinite; }
   @keyframes bounce {
     0%, 100% { transform: translateY(0); }
@@ -1601,7 +1637,23 @@
         <div class="signage-sidebar" style="display: flex; flex-direction: column; gap: 16px;">
           <!-- Idle banner — visible when no destination is active -->
           <div id="signageIdle" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;text-align:center;">
-            <div id="latencyBadge" style="font-size:0.72rem;font-family:monospace;color:var(--text-secondary);margin-top:4px;"></div>
+            <div id="latencyBadge" class="lat-fast" onclick="toggleLatencyPanel(event)" title="Click for breakdown">
+              ⚡ --
+              <div id="latencyPanel">
+                <div class="lat-row" id="latRowLookup" style="display:none">
+                  <span class="lat-label">lookup</span>
+                  <span class="lat-val" id="latValLookup">--</span>
+                </div>
+                <div class="lat-row" id="latRowExternal" style="display:none">
+                  <span class="lat-label">search</span>
+                  <span class="lat-val" id="latValExternal">--</span>
+                </div>
+                <div class="lat-row lat-total">
+                  <span class="lat-label">total</span>
+                  <span class="lat-val" id="latValTotal">--</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Destination Display -->
@@ -2594,6 +2646,42 @@ function showDest(d) {
   else animateDogTo(75, 100, 4, 3.14);
 }
 
+function toggleLatencyPanel(e) {
+  e.stopPropagation();
+  document.getElementById('latencyPanel').classList.toggle('open');
+}
+document.addEventListener('click', () => {
+  document.getElementById('latencyPanel').classList.remove('open');
+});
+
+function updateLatencyBadge(latency_ms, breakdown) {
+  const badge = document.getElementById('latencyBadge');
+  if (!badge) return;
+
+  // Update main label (first text node — before the panel div)
+  badge.childNodes[0].textContent = `⚡ ${latency_ms}ms `;
+
+  // Color class
+  badge.classList.remove('lat-fast', 'lat-ok', 'lat-slow');
+  if (latency_ms < 300)       badge.classList.add('lat-fast');
+  else if (latency_ms < 800)  badge.classList.add('lat-ok');
+  else                         badge.classList.add('lat-slow');
+
+  // Breakdown rows
+  if (breakdown) {
+    const show = (rowId, valId, val) => {
+      const row = document.getElementById(rowId);
+      if (row) row.style.display = val != null ? 'flex' : 'none';
+      const el = document.getElementById(valId);
+      if (el && val != null) el.textContent = `${val}ms`;
+    };
+    show('latRowLookup',   'latValLookup',   breakdown.lookup_ms);
+    show('latRowExternal', 'latValExternal', breakdown.external_ms);
+    const total = document.getElementById('latValTotal');
+    if (total) total.textContent = `${breakdown.total_ms ?? latency_ms}ms`;
+  }
+}
+
 function dismissModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.remove('visible');
@@ -2905,10 +2993,7 @@ function startDisplayWs() {
       else if (d.event === "show_image")    showImageModal(d.url);
       else if (d.event === "web_search_result") showSearchToast(d.answer);
       else if (d.name)                      showDest(d);
-      if (d.latency_ms != null) {
-        const badge = document.getElementById("latencyBadge");
-        if (badge) badge.textContent = `⚡ ${d.latency_ms} ms`;
-      }
+      if (d.latency_ms != null) updateLatencyBadge(d.latency_ms, d.latency_breakdown ?? null);
     } catch {}
   };
 
