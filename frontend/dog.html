@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Laika — dog stand-in</title>
+<style>
+  html, body { margin:0; height:100%; background:#07090e; color:#f8fafc;
+               font-family: -apple-system, system-ui, sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; padding:24px; gap:16px; }
+  button { background:#fa9740; color:#07090e; border:0; padding:14px 22px;
+           font-size:16px; font-weight:700; border-radius:10px; }
+  button:disabled { background:#444; color:#888; }
+  .banner { font-size:28px; font-weight:700; text-align:center; line-height:1.3;
+            margin-top:30vh; min-height:80px; }
+  .status { font-size:12px; color:#64748b; margin-top:auto; padding:12px;
+            text-align:center; line-height:1.5; }
+</style>
+</head>
+<body>
+  <button id="grant">Grant sensors</button>
+  <button id="origin" disabled>Set origin (face the door)</button>
+  <div class="banner" id="banner">Waiting…</div>
+  <div class="status" id="status">disconnected</div>
+
+<script>
+(() => {
+  const $b = document.getElementById('banner');
+  const $s = document.getElementById('status');
+  const $g = document.getElementById('grant');
+  const $o = document.getElementById('origin');
+
+  let alpha = null, beta = null, gamma = null;
+  let ax = 0, ay = 0, az = 0;
+  let ws = null;        // outbound IMU
+  let goalWs = null;    // inbound goal banner
+  let connected = false;
+
+  function openImuWs() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws/dog/imu`);
+    ws.onopen = () => { connected = true; $s.textContent = 'connected'; };
+    ws.onclose = () => { connected = false; $s.textContent = 'disconnected — reconnecting'; setTimeout(openImuWs, 1000); };
+  }
+
+  function openGoalWs() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    goalWs = new WebSocket(`${proto}://${location.host}/ws/dog/goal`);
+    goalWs.onmessage = (e) => {
+      try {
+        const m = JSON.parse(e.data);
+        if (m.type === 'goal') {
+          $b.innerHTML = `🦴 Heading to <b>${m.name}</b><br><small>Floor ${m.floor}</small>`;
+        }
+      } catch {}
+    };
+    goalWs.onclose = () => setTimeout(openGoalWs, 1000);
+  }
+
+  // Goal WS opens immediately; IMU WS opens after sensor permission grant.
+  openGoalWs();
+
+  async function grant() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' &&
+          typeof DeviceOrientationEvent.requestPermission === 'function') {
+        await DeviceOrientationEvent.requestPermission();
+      }
+      if (typeof DeviceMotionEvent !== 'undefined' &&
+          typeof DeviceMotionEvent.requestPermission === 'function') {
+        await DeviceMotionEvent.requestPermission();
+      }
+    } catch (err) { console.warn(err); }
+
+    window.addEventListener('deviceorientationabsolute', (e) => {
+      alpha = e.alpha; beta = e.beta; gamma = e.gamma;
+    }, true);
+    window.addEventListener('deviceorientation', (e) => {
+      if (alpha === null) { alpha = e.alpha; beta = e.beta; gamma = e.gamma; }
+    }, true);
+    window.addEventListener('devicemotion', (e) => {
+      const g = e.accelerationIncludingGravity || {};
+      ax = g.x || 0; ay = g.y || 0; az = g.z || 0;
+    }, true);
+
+    $g.disabled = true;
+    $o.disabled = false;
+    openImuWs();
+
+    setInterval(() => {
+      if (connected && ws && ws.readyState === 1 && alpha !== null) {
+        ws.send(JSON.stringify({ type: 'imu', alpha, beta, gamma, ax, ay, az, t: Date.now() }));
+      }
+    }, 50);
+  }
+
+  function setOrigin() {
+    if (alpha === null || !connected) return;
+    ws.send(JSON.stringify({ type: 'origin', alpha }));
+    $b.textContent = 'Ready';
+  }
+
+  $g.addEventListener('click', grant);
+  $o.addEventListener('click', setOrigin);
+})();
+</script>
+</body>
+</html>

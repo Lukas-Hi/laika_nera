@@ -182,6 +182,31 @@ async def _broadcast(payload: dict) -> None:
             _ws_clients.remove(ws)
 
 
+# ── Dog stand-in (phone IMU) ──────────────────────────────────────────────────
+
+from backend.dog_state import state as _dog_state
+
+
+@app.websocket("/ws/dog/imu")
+async def dog_imu_ws(ws: WebSocket):
+    """Phone-side dog.html streams DeviceMotion + DeviceOrientation samples here."""
+    await ws.accept()
+    try:
+        while True:
+            msg = await ws.receive_json()
+            kind = msg.get("type")
+            if kind == "origin":
+                _dog_state.set_origin(float(msg["alpha"]))
+            elif kind == "imu":
+                _dog_state.touch()
+                if msg.get("alpha") is not None and _dog_state.alpha0 is not None:
+                    import math
+                    yaw_deg = float(msg["alpha"]) - _dog_state.alpha0
+                    _dog_state.yaw = math.radians(((yaw_deg + 180) % 360) - 180)
+    except WebSocketDisconnect:
+        pass
+
+
 # ── ElevenLabs session ────────────────────────────────────────────────────────
 
 @app.post("/api/v1/start-session")
