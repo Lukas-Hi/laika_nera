@@ -1,55 +1,109 @@
-# Laika — HOIV Vienna Voice Concierge
+# Laika
 
-> **START Hack Vienna '26 · HOIV Robo Dog track**  
-> github.com/jeromtom/laika
+AI-powered voice concierge that turns a doorbell ring into a hands-free welcome experience and updates 4K digital signage in under 150 ms.
 
-AI-powered voice concierge for HOIV Vienna. A visitor rings the bell, speaks to Laika, and the 4K signage screen updates in under 150 ms — no receptionist needed.
+A submission for **START Hack Vienna '26**, built for the case provided by **Home of Innovation Vienna (HOIV)**.
 
-Laika is named after the first dog in space. She greets every visitor with a warm Russian accent, understands in natural language where they want to go, and guides them — the software brain that will eventually run on a Unitree Go2 robot dog at HOIV.
+---
 
-## Architecture
+## About
 
-```
-Visitor speaks
-     │
-     ▼
-ElevenLabs Conversational AI (Laika agent)
-     │  tool calls (navigate_to, register_guest, check_person, show_event)
-     ▼
-FastAPI backend  ──► fuzzy match (hoiv_directory.json)
-     │               ──► in-memory guest registry
-     │
-     ▼  WebSocket broadcast (<150 ms)
-Signage screen (teammate's laptop, kiosk mode)
-     │
-     ▼  background task
-Go2 Foxglove WS navigation goal
-```
+HOIV's entrance desk is a "NOT reception", which hosts investors, founders, and visitors without having a standard receptionist to guide them. Laika acts as the software brain of the welcome experience: unlocking hands-free check-ins and signage navigation. It greets guests in a warm Russian-accented dog persona, parses visitor requests via ElevenLabs Conversational AI, performs local fuzzy directory matching, and updates a 4K digital signage screen in under 150 ms, while optionally dispatching navigation goals to a Unitree Go2 robot dog.
 
-## Two-screen setup
+## The challenge
 
-| Screen | URL | Purpose |
-|---|---|---|
-| Doorbell (your laptop) | `http://localhost:8000/static/index.html?view=doorbell` | Microphone + ElevenLabs voice UI |
-| Signage (teammate's laptop) | `http://<your-ip>:8000/static/index.html?view=signage` | 4K destination display |
+We were challenged to design an interactive, low-latency greeting and navigation system for the HOIV entrance. The objective was to create a seamless visitor interface that functions with minimal latency (end-to-end ring-to-display target of < 500 ms) and interfaces with the Unitree Go2 robot dog for physical navigation, even when physical robot hardware is offline or during testing.
 
-## Quick Start
+## What we built
 
-### 1. Clone & install
+- **ElevenLabs Concierge Voice Agent**: Configured with custom tool calling and expressive v3 audio tags.
+- **Sub-150ms WebSocket Digital Signage**: Synchronized 4K visual map and guidance screens.
+- **Agent Knowledge Sync Script**: Automatically syncs prompts and local markdown files (`laika_kb.md`) to ElevenLabs.
+- **Unitree Go2 ROS 2 Navigation**: Foxglove WebSocket Protocol client publishing goals to `/goal_pose`.
+- **Phone-as-Dog Simulator**: Web-based phone IMU streaming for physical simulator takeover and camera MJPEG streaming.
+- **Comprehensive Test Suite**: Automated coverage for webhooks, fuzzy matching, and WebSocket events.
+
+## Demo
+
+- Public Doorbell View: https://laika.jeromtom.com/static/index.html?view=doorbell
+- Public Dual View: https://laika.jeromtom.com/static/index.html?view=dual
+- Public Signage View: https://laika.jeromtom.com/static/index.html?view=signage
+- Demo Video: [Insert Demo Video Link here (e.g., YouTube/Loom/Vimeo)]
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Python 3.11+
+- `cloudflared` (for Cloudflare Tunnels)
+- A webcam (or Iriun virtual webcam for phone-as-dog mode)
+
+### Setup
+
 ```bash
+# 1. Clone the repository
 git clone https://github.com/jeromtom/laika.git
 cd laika
+
+# 2. Configure environment
+cp .env.example .env
+# fill in the required values (see .env.example)
+
+# 3. Install / build
 pip install -r requirements.txt
 ```
 
-### 2. Configure
+### Run
+
+To start the Cloudflare tunnel and the FastAPI backend together:
+
 ```bash
-cp .env.example .env
-# Required: ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID
-# Optional: GO2_WS_URL (ws://<robot-ip>:8765)
+./start.sh
 ```
 
-### 3. Set up Cloudflare Tunnel (one-time)
+Then open the doorbell screen on your laptop (`http://localhost:8000/static/index.html?view=doorbell`) and the signage screen on a teammate's laptop (`http://<your-ip>:8000/static/index.html?view=signage`).
+
+---
+
+## Project structure
+
+```
+.
+├── backend/
+│   ├── main.py             # FastAPI backend with webhooks, WebSockets, and camera streams
+│   ├── go2_client.py       # Foxglove WebSocket / ROS2 robot navigation interface
+│   ├── sync_agent.py       # ElevenLabs prompt & knowledge base sync utility
+│   ├── agent_prompt.py     # System prompt template for ElevenLabs agent
+│   ├── hoiv_directory.json # Room, event, and people directory data
+│   └── knowledge/
+│       └── laika_kb.md     # Local Markdown knowledge base synced to ElevenLabs
+├── static/                 # Frontend assets (HTML, CSS, JS)
+│   ├── index.html          # Dual-view client (doorbell and signage views)
+│   ├── dog.html            # Web-based phone IMU sensor simulator
+│   ├── app.js              # Frontend logic and WebSocket handlers
+│   ├── doorbell.js         # Doorbell view component
+│   ├── signage.js          # Signage and canvas LiDAR map rendering
+│   └── styles.css          # Core CSS styling
+├── tests/                  # Pytest suite for FastAPI and helper functions
+├── SUBMISSION.md           # Submission details matching the Tally form
+├── LICENSE                 # MIT License file
+└── requirements.txt        # Python dependencies
+```
+
+## Configuration
+
+Document the environment variables / settings the project needs. **Never commit secrets** — keep them in `.env` (which is git-ignored) and provide a `.env.example`.
+
+### Env Variables
+
+- `ELEVENLABS_API_KEY`: API key to sync prompt and knowledge base.
+- `ELEVENLABS_AGENT_ID`: Conversational AI agent ID.
+- `PUBLIC_BASE_URL`: Public HTTPS URL (usually Cloudflare Tunnel URL) for webhooks.
+- `GO2_WS_URL`: WebSocket URL for the Unitree Go2 (defaults to `ws://localhost:8765`, set to `stub` to run offline/CI).
+
+### Cloudflare Tunnel Setup (one-time)
 ```bash
 brew install cloudflared
 cloudflared login                                        # browser opens → authorize jeromtom.com
@@ -67,11 +121,10 @@ ingress:
   - service: http_status:404
 ```
 
-Set `PUBLIC_BASE_URL=https://laika.jeromtom.com` in your `.env`. This step is one-time — the DNS record and tunnel credentials persist.
+Set `PUBLIC_BASE_URL=https://laika.jeromtom.com` in your `.env`.
 
-### 4. Configure ElevenLabs agent
+### Configure ElevenLabs agent
 - Create agent at https://elevenlabs.io/app/conversational-ai
-- Paste the system prompt from `backend/agent_prompt.py`
 - Register these server tools (all POST, body is JSON):
 
 | Tool | Endpoint | Parameters |
@@ -82,66 +135,60 @@ Set `PUBLIC_BASE_URL=https://laika.jeromtom.com` in your `.env`. This step is on
 | `show_event` | `POST https://laika.jeromtom.com/webhook/show-event` | `event_query: string` |
 
 - Copy the Agent ID into `.env` as `ELEVENLABS_AGENT_ID`
+- Run the sync script to upload prompt and knowledge base:
+  ```bash
+  python backend/sync_agent.py
+  ```
 
-### 5. Run
-```bash
-./start.sh
+---
+
+## Architecture & assumptions
+
+### Flow Diagram
+```
+Visitor speaks
+     │
+     ▼
+ElevenLabs Conversational AI (Laika agent)
+     │  tool calls (navigate_to, register_guest, check_person, show_event)
+     ▼
+FastAPI backend  ──► fuzzy match (hoiv_directory.json)
+     │               ──► in-memory guest registry
+     │
+     ▼  WebSocket broadcast (<150 ms)
+Signage screen (teammate's laptop, kiosk mode)
+     │
+     ▼  background task
+Go2 Foxglove WS navigation goal
 ```
 
-This starts the Cloudflare Tunnel and the backend together. On Ctrl+C both processes exit cleanly.
+### Key Assumptions
+- Visitors interact in English (the prompt and knowledge base are English-centric).
+- Low network latency for WebSocket signaling and stream proxying to ensure under-150ms screen response times.
+- Physical robot uses Foxglove WebSocket Protocol v1 bridge to consume `/goal_pose` messages.
 
-Open doorbell screen on your laptop, signage screen on teammate's laptop. Click 🔔 and speak.
+---
 
-## Latency
+## Troubleshooting
 
-End-to-end ring-to-display target: **< 500 ms** — live latency shown on the signage screen after each navigation.
+- **Problem: ElevenLabs agent doesn't trigger tool calls**  
+  *Fix:* Verify that `PUBLIC_BASE_URL` in `.env` is set correctly and the Cloudflare Tunnel is running. Check FastAPI backend logs for incoming webhook requests.
+- **Problem: No robot connected or ws error**  
+  *Fix:* If you are not connected to the real robot, ensure `GO2_WS_URL` is either empty (defaults to phone simulator) or set to `stub` (offline mode for local tests).
+- **Problem: Audio lag or connection drop**  
+  *Fix:* Make sure both laptops are on the same local network, or check internet connectivity since Conversational AI requires WAN communication.
 
-| Leg | Typical |
-|---|---|
-| ElevenLabs STT + intent | ~300 ms |
-| CF Tunnel webhook leg | ~15 ms |
-| Fuzzy match | < 5 ms |
-| WebSocket broadcast | < 5 ms (LAN) |
-| Browser DOM update | < 16 ms |
+---
 
-## Demo modes
+## Team
 
-Laika has three modes, selected by env vars:
+- Jerom Tom — Team Leader & Core Developer
 
-| Mode  | `GO2_WS_URL`              | `DOG_CAMERA_ENABLED` | `FOXGLOVE_SIM` | Camera source                       | Use                       |
-|-------|---------------------------|----------------------|----------------|-------------------------------------|---------------------------|
-| stub  | `stub`                    | `0`                  | `0`            | none                                | offline dev / CI          |
-| phone | `ws://localhost:8765` *   | `1` (default)        | `1` (Task 6+)  | Iriun virtual webcam                | hackathon demo            |
-| go2   | `ws://<robot-ip>:8765`    | `0`                  | `0`            | `http://<robot-ip>:8080/latest.jpg` | HOIV deployment           |
+## Submission
 
-\* Default when `GO2_WS_URL` is unset.
+- Track: **HOIV Robo Dog** · Case partner: **Home of Innovation Vienna**
+- Submitted to the START Hack Vienna '26 GitHub organisation.
 
-### Phone-as-dog setup
+## License
 
-1. Install **Iriun Webcam** on the Android phone, run it; install the Iriun macOS client and confirm the phone shows up as a virtual webcam.
-2. `IRIUN_DEVICE_INDEX` defaults to `0`; bump it (e.g. `IRIUN_DEVICE_INDEX=1`) if a different webcam shows up.
-3. Open `http://<laptop-ip>:8000/static/dog.html` on the phone in Chrome.
-4. Tap **Grant sensors**, then tap **Set origin** while facing the building's front entrance — that becomes map +x.
-5. Open the signage screen at `http://<laptop-ip>:8000/static/index.html?view=signage` on a second laptop. You'll see the phone's camera as a PiP and a moving orange dot as the phone walks.
-
-### Real-robot setup
-
-Set `GO2_WS_URL=ws://<robot-ip>:8765` and `FOXGLOVE_SIM=0`. Restart the backend — no other code changes.
-
-## Go2 Integration
-
-Foxglove WebSocket Protocol v1, `geometry_msgs/PoseStamped` published on `/goal_pose` with `frame_id="map"`. Compatible with the official Go2 bridge described in the integration guide. See `backend/go2_client.py::Go2Client`.
-
-## Tests
-```bash
-pytest -v
-```
-
-## Tech Stack
-
-- **Voice AI** — ElevenLabs Conversational AI (Laika agent, v3 audio tags)
-- **Backend** — FastAPI + WebSocket push
-- **Directory matching** — rapidfuzz fuzzy search over rooms / people / events
-- **Guest memory** — in-memory registry (Redis-ready interface)
-- **Frontend** — Vanilla JS, Canvas LiDAR map, ElevenLabs WebSocket audio
-- **Robot** — Unitree Go2 via Foxglove WebSocket bridge (stub when offline)
+Released under the MIT License — see [`LICENSE`](LICENSE).

@@ -858,6 +858,52 @@
     animation: dogPulse 1.8s infinite ease-out;
   }
 
+  /* Dog Walking Animation */
+  @keyframes dogBodyBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-1.2px); }
+  }
+  @keyframes dogLegSwingA {
+    0%, 100% { transform: rotate(-22deg); }
+    50% { transform: rotate(22deg); }
+  }
+  @keyframes dogLegSwingB {
+    0%, 100% { transform: rotate(22deg); }
+    50% { transform: rotate(-22deg); }
+  }
+  @keyframes dogTailWag {
+    0%, 100% { transform: rotate(-10deg); }
+    50% { transform: rotate(35deg); }
+  }
+  #dogAvatar .dog-body-group {
+    animation: dogBodyBob 0.45s ease-in-out infinite;
+  }
+  #dogAvatar .dog-leg-a {
+    animation: dogLegSwingA 0.45s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+  }
+  #dogAvatar .dog-leg-b {
+    animation: dogLegSwingB 0.45s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+  }
+  #dogAvatar .dog-tail {
+    animation: dogTailWag 0.7s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: 0% 100%;
+  }
+
+  /* Wandering People */
+  .wanderer-node { cursor: pointer; }
+  @keyframes wandererFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-0.8px); }
+  }
+  .wanderer-blob {
+    animation: wandererFloat 1.2s ease-in-out infinite;
+  }
+
   /* Telemetry / Control Sidebar */
   .signage-sidebar {
     display: flex;
@@ -1634,19 +1680,43 @@
         <!-- SVG Blueprint Map -->
         <div class="map-container" style="background: rgba(255, 255, 255, 0.01); border: 1px solid var(--border-color); border-radius: 20px; padding: 16px; position: relative;">
           <div class="floor-selector">
-            <button class="floor-tab" onclick="switchMapFloor(2)" data-floor="2">F2: Community</button>
-            <button class="floor-tab" onclick="switchMapFloor(3)" data-floor="3">F3: Coworking</button>
-            <button class="floor-tab active" onclick="switchMapFloor(4)" data-floor="4">F4: Events & Maker</button>
-            <button class="floor-tab" onclick="switchMapFloor(5)" data-floor="5">F5: Acceleration</button>
+            <button class="floor-tab" onclick="switchMapFloor(0)" data-floor="0">🏢 F0: Ground</button>
+            <button class="floor-tab" onclick="switchMapFloor(1)" data-floor="1">🎨 F1: Arts & VR</button>
+            <button class="floor-tab" onclick="switchMapFloor(2)" data-floor="2">🏥 F2: Wellness</button>
+            <button class="floor-tab active" onclick="switchMapFloor(4)" data-floor="4">⭐ F4: Hackathon</button>
           </div>
 
           <div class="map-wrapper">
-            <svg id="mapSvg" viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg">
+            <svg id="mapSvg" viewBox="0 0 740 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;">
               <line id="dogPathLine" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-dasharray="3,3" display="none" x1="0" y1="0" x2="0" y2="0" />
-              <g id="dogAvatar" transform="translate(75, 100)" style="display: none;">
-                <circle r="9" fill="rgba(16, 185, 129, 0.25)" stroke="#10b981" stroke-width="1.5" />
-                <circle class="dog-pulse" r="14" fill="none" stroke="#10b981" stroke-width="0.8" opacity="0.6" />
-                <text y="3.5" font-size="9" text-anchor="middle">🐕</text>
+              <!-- Dog avatar — SVG dog facing RIGHT (east=0°) by default -->
+              <g id="dogAvatar" transform="translate(75,100)" style="display:none;">
+                <!-- Pulse ring -->
+                <circle class="dog-pulse" r="16" fill="none" stroke="#10b981" stroke-width="0.8" opacity="0.5"/>
+                <!-- Glow halo -->
+                <circle r="11" fill="rgba(16,185,129,0.1)" stroke="#10b981" stroke-width="1.2"/>
+                <!-- Tail (at left = behind dog) -->
+                <path class="dog-tail" d="M-6,1 Q-11,-1 -10,-6" stroke="#10b981" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                <!-- Body group (bobs up/down) -->
+                <g class="dog-body-group">
+                  <!-- Back legs (rendered under body) -->
+                  <line class="dog-leg-b" x1="-3" y1="3" x2="-4" y2="9" stroke="#0d9966" stroke-width="2" stroke-linecap="round"/>
+                  <line class="dog-leg-a" x1="-1" y1="3" x2="0" y2="9" stroke="#0d9966" stroke-width="2" stroke-linecap="round"/>
+                  <!-- Body -->
+                  <ellipse cx="1" cy="0" rx="7" ry="4" fill="#10b981"/>
+                  <!-- Head -->
+                  <circle cx="9" cy="-1.5" r="4" fill="#10b981"/>
+                  <!-- Ear -->
+                  <ellipse cx="8.5" cy="-5" rx="1.6" ry="2.5" fill="#0a8c60" transform="rotate(15,8.5,-5)"/>
+                  <!-- Eye -->
+                  <circle cx="10.2" cy="-2.5" r="1.1" fill="white"/>
+                  <circle cx="10.6" cy="-2.5" r="0.6" fill="#0a0a0a"/>
+                  <!-- Nose -->
+                  <ellipse cx="12.8" cy="-0.5" rx="1" ry="0.7" fill="#0a5c40"/>
+                  <!-- Front legs -->
+                  <line class="dog-leg-a" x1="5" y1="3" x2="5.5" y2="9" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                  <line class="dog-leg-b" x1="3" y1="3" x2="2.5" y2="9" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+                </g>
               </g>
             </svg>
           </div>
@@ -1890,48 +1960,115 @@ async function loadLidarData() {
   }
 }
 
+// All rooms use SVG coords directly (viewBox 0 0 360 200)
+// For Floor 4, Laika's real-world coords are mapped via toSvgCoords
 function toSvgCoords(x, y) {
   if (currentFloor === 4) {
-    const scale = 6.0;
-    const dx = 67.6;
-    const dy = 75.9;
+    // Robot real-world metres → SVG coords on Floor 4
+    // Origin in robot frame is near Makerspace dock
+    // SVG: x=225,y=130 maps to robot (0,0); scale ~8 px/m, y-axis flipped
+    const scale = 8.0;
+    const originSvgX = 225;
+    const originSvgY = 130;
     return {
-      x: dx + scale * x,
-      y: dy - scale * y
+      x: originSvgX + scale * x,
+      y: originSvgY - scale * y
     };
   }
+  // Other floors: coords are already SVG coords
   return { x, y };
 }
 
 const FLOOR_NAMES = {
-  2: 'Ground & Community',
-  3: 'Coworking & Artist Studios',
-  4: 'Event Spaces & Makerspace',
-  5: 'Acceleration & Private Offices',
+  0: 'Ground Floor — Entrance & Hacking',
+  1: 'Floor 1 — Artists in Residence & VR/AR',
+  2: 'Floor 2 — Wellness & Offices',
+  4: 'Floor 4 — Hackathon Hub ⭐',
 };
 
+// Track highlight colours per room
+const TRACK_COLORS = {
+  'hoiv':       '#10b981',
+  'proximata':  '#a78bfa',
+  'fonio':      '#f472b6',
+  'techbold':   '#60a5fa',
+  'notarity':   '#fb923c',
+};
+
+// hoivRooms — SVG coords in viewBox "0 0 740 200"
+// X axis = N-S building length (740 = 46.5 m, 1 SVG unit ≈ 6.3 cm)
+// Y axis = E-W building depth (200 = 12.6 m)
+// Elevator/stairs zone: x ≈ 310–430, cy=100 (building centre)
+// Left wing (north side): x = 0–310
+// Right wing (south side): x = 430–740
+// Upper rooms (north face, y=0–100): left-of-corridor
+// Lower rooms (south face, y=100–200): right-of-corridor
 const hoivRooms = [
-  // Floor 2
-  { id: "2f-entrance", name: "Entrance Lobby", floor: 2, x: 10, y: 20, type: "entrance", desc: "Main lobby with reception desk (Ministry of Magic)." },
-  { id: "2f-lounge", name: "Founders Lounge", floor: 2, x: 45, y: 80, type: "social", desc: "Casual gathering space, coffee and startup networking." },
-  { id: "2f-cafe", name: "HOIV Cafe", floor: 2, x: 75, y: 45, type: "amenity", desc: "Equipped kitchen, espresso maker and tea." },
-  // Floor 3
-  { id: "3f-coworking-a", name: "Coworking A", floor: 3, x: 30, y: 50, type: "workspace", desc: "Open coworking desks with high natural lighting." },
-  { id: "3f-coworking-b", name: "Coworking B", floor: 3, x: 90, y: 70, type: "workspace", desc: "Secondary desk area with dedicated quiet zones." },
-  { id: "3f-studio-01", name: "Artist Studio 1", floor: 3, x: 140, y: 30, type: "studio", desc: "Creative workspace for artists in residence." },
-  { id: "3f-studio-02", name: "Artist Studio 2", floor: 3, x: 155, y: 80, type: "studio", desc: "Alternative workshop room for designer portfolios." },
-  { id: "3f-focus-room", name: "Focus Room", floor: 3, x: 20, y: 120, type: "workspace", desc: "Sound-isolated booth for private phone calls or deep work." },
-  // Floor 4
-  { id: "4f-makerspace", name: "Makerspace & Dock", floor: 4, x: 1.24, y: -4.01, yaw: -1.68, type: "workspace", desc: "Robotics club workshop, Go2 charging dock and assembly station." },
-  { id: "4f-pitch-stage", name: "Pitch Stage", floor: 4, x: 8.73, y: -12.35, yaw: 0.0, type: "event", desc: "Presentation floor, audio system, hackathon pitch arena." },
-  { id: "4f-workshop-a", name: "Workshop A", floor: 4, x: -3.77, y: -7.35, yaw: 1.57, type: "event", desc: "Flexible classrooms supporting 40 attendants." },
-  { id: "4f-workshop-b", name: "Workshop B", floor: 4, x: 14.57, y: -5.68, yaw: -1.57, type: "event", desc: "Parallel technical breakout workshop space." },
-  { id: "4f-networking", name: "Networking Lounge", floor: 4, x: 5.40, y: 4.32, yaw: 0.0, type: "social", desc: "Open refreshment and community meeting point." },
-  // Floor 5
-  { id: "5f-acceleration", name: "Acceleration Hub", floor: 5, x: 70, y: 90, type: "office", desc: "Startups incubator mentoring rooms and staff desks." },
-  { id: "5f-board-room", name: "Board Room", floor: 5, x: 30, y: 40, type: "meeting", desc: "Executive meeting suite, investor panels." },
-  { id: "5f-private-office-1", name: "Private Office 1", floor: 5, x: 120, y: 30, type: "office", desc: "Private workspace leased to member companies." },
-  { id: "5f-private-office-2", name: "Private Office 2", floor: 5, x: 140, y: 70, type: "office", desc: "Closed business suite supporting scaling teams." }
+  // =================== FLOOR 0 ===================
+  // Centre — Lobby/Reception (full height, straddles corridor)
+  { id:'0f-lobby',      name:'Lobby & Reception', floor:0, cx:370, cy:100, w:120, h:196, type:'entrance',  desc:'Main lobby with reception desk. Check-in here! Elevator and stairs at centre.' },
+
+  // LEFT WING (west, x<310) — Left of corridor (y<100): Toilet, Volunteer, Mentor, Kitchen
+  { id:'0f-toilet',     name:'Toilet',            floor:0, cx:65,  cy:48,  w:118, h:88,  type:'amenity',  desc:'Toilets — left corridor, north face. First door on the left from lobby.' },
+  { id:'0f-volunteer',  name:'Volunteer Room',    floor:0, cx:195, cy:48,  w:118, h:88,  type:'staff',    desc:'Volunteer coordination room. Left wing, north face.' },
+  // Left of corridor (y>100): Mentor Room, Kitchen
+  { id:'0f-mentor',     name:'Mentor Room',       floor:0, cx:65,  cy:152, w:118, h:88,  type:'meeting',  track:'hoiv', desc:'Mentor matching room. Left wing, south face. Meet your track mentors here!' },
+  { id:'0f-kitchen',    name:'Kitchen',           floor:0, cx:195, cy:152, w:118, h:88,  type:'amenity',  desc:'Kitchen — left wing, south face. Snacks and drinks available.' },
+
+  // Event Hall spans south face of LEFT wing (large, entrance from left corridor)
+  { id:'0f-event-hall', name:'Event Hall',        floor:0, cx:155, cy:100, w:300, h:196, type:'event',    track:'fonio', desc:'Large event hall — fonio.ai track. Spans both sides of left corridor. Entrance via left side.' },
+
+  // Hacker Rooms x3 (north face of right wing)
+  { id:'0f-hacker-1',   name:'Hacker Room 1',     floor:0, cx:490, cy:48,  w:100, h:88,  type:'workspace',desc:'Hacker room 1 — right wing, north face.' },
+  { id:'0f-hacker-2',   name:'Hacker Room 2',     floor:0, cx:600, cy:48,  w:100, h:88,  type:'workspace',desc:'Hacker room 2 — right wing, north face.' },
+  { id:'0f-hacker-3',   name:'Hacker Room 3',     floor:0, cx:700, cy:48,  w:72,  h:88,  type:'workspace',desc:'Hacker room 3 — right wing, north face (end of building).' },
+
+  // Right wing south face
+  { id:'0f-priv-office',name:'Private Office',    floor:0, cx:490, cy:152, w:100, h:88,  type:'office',   desc:'Private office — right wing, south face.' },
+  { id:'0f-bmz',        name:'BMZ Electrical',    floor:0, cx:600, cy:152, w:100, h:88,  type:'utility',  desc:'BMZ Electrical room — restricted access.' },
+  { id:'0f-no-entry',   name:'No Entry',          floor:0, cx:700, cy:152, w:72,  h:88,  type:'restricted',desc:'No entry room — staff only.' },
+
+  // Large hacker room (right wing, full height)
+  { id:'0f-large-hack', name:'Large Hacker Room', floor:0, cx:680, cy:100, w:110, h:196, type:'workspace',desc:'Large hacker room — right side of building, south corridor, full height.' },
+
+  // =================== FLOOR 1 ===================
+  { id:'1f-elevator',   name:'Elevator / Stairs', floor:1, cx:370, cy:100, w:120, h:140, type:'elevator', desc:'Elevator and stairs — building centre.' },
+  // Front of elevator (facing elevator opening, south face upper)
+  { id:'1f-3d-scan',    name:'3D Scanning Lab',   floor:1, cx:490, cy:48,  w:120, h:88,  type:'studio',   desc:'3D scanning laboratory — front of elevator, south wing.' },
+  { id:'1f-vrei',       name:'VREI',              floor:1, cx:630, cy:48,  w:180, h:88,  type:'studio',   track:'proximata', desc:'VREI — VR/AR sponsor space. South wing, north face.' },
+  // Left of elevator: Creative CoWorking (large, left wing)
+  { id:'1f-coworking',  name:'Creative CoWorking',floor:1, cx:155, cy:100, w:300, h:196, type:'workspace',desc:'Creative CoWorking Space for Artists in Residence. Left of elevator — the large open space.' },
+  // Right of elevator — Toilet + AR/VR Lab
+  { id:'1f-toilet',     name:'Toilet',            floor:1, cx:490, cy:152, w:120, h:88,  type:'amenity',  desc:'Toilets — Floor 1, right of elevator, left of corridor (south face).' },
+  { id:'1f-vr-lab',     name:'AR/VR Lab',         floor:1, cx:640, cy:152, w:180, h:88,  type:'studio',   track:'proximata', desc:'AR/VR Lab powered by VREI — right of elevator, south face.' },
+
+  // =================== FLOOR 2 ===================
+  { id:'2f-elevator',   name:'Elevator / Stairs', floor:2, cx:370, cy:100, w:120, h:140, type:'elevator', desc:'Elevator and stairs — building centre.' },
+  // Front of elevator (physiotherapy)
+  { id:'2f-physio',     name:'Physiotherapy',     floor:2, cx:550, cy:48,  w:320, h:88,  type:'amenity',  desc:'Physiotherapy room. Front of elevator. Great for back pain after a long hack!' },
+  // Left of elevator
+  { id:'2f-nap',        name:'Nap Room',          floor:2, cx:130, cy:48,  w:240, h:88,  type:'amenity',  desc:'Nap room — left of elevator, left of corridor. Get some rest!' },
+  { id:'2f-euro-finance',name:'Euro Finance AG',  floor:2, cx:130, cy:152, w:240, h:88,  type:'office',   desc:'Euro Finance Source AG office. Left of elevator, right of corridor.' },
+  // Right of elevator
+  { id:'2f-innovation', name:'HOIV Innovation Desk',floor:2,cx:590, cy:152, w:240, h:88, type:'workspace',desc:'HOIV Innovation Desk — right of elevator, south corridor.' },
+  { id:'2f-studio',     name:'Private Studio',    floor:2, cx:700, cy:48,  w:72,  h:88,  type:'office',   desc:'Private Office / Studio — right of elevator, north face.' },
+
+  // =================== FLOOR 4 (Hackathon Hub) ===================
+  { id:'4f-elevator',   name:'Elevator / Stairs', floor:4, cx:370, cy:100, w:120, h:140, type:'elevator', desc:'Elevator and stairs — building centre.' },
+  // Front of elevator = Chill Zone (south face upper)
+  { id:'4f-chill',      name:'Chill Zone',        floor:4, cx:550, cy:48,  w:320, h:88,  type:'social',   desc:'Chill zone — front of elevator, south wing north face. Grab a Red Bull!' },
+  // Left of elevator: Portfolio + TU Wien Robotics
+  { id:'4f-portfolio',  name:'HOIV Portfolio Cos', floor:4, cx:130, cy:48, w:240, h:88,  type:'office',   desc:'HOIV Portfolio Companies space — left of elevator, north face.' },
+  { id:'4f-robotics',   name:'TU Wien Robotics Lab',floor:4,cx:130, cy:152, w:240, h:88,  type:'workspace',track:'hoiv', desc:'TU Wien Robotics Lab — HOIV Track. Meet Laika here! Go2 dog charging dock.' },
+  // Right of elevator, left of corridor (north face): Toilet + Kitchen + Large Hackerspace
+  { id:'4f-toilet',     name:'Toilet',            floor:4, cx:490, cy:48,  w:80,  h:55,  type:'amenity',  desc:'Toilets — Floor 4, right of elevator, left corridor, north face.' },
+  { id:'4f-kitchen',    name:'Kitchen',           floor:4, cx:490, cy:105, w:80,  h:55,  type:'amenity',  desc:'Kitchen — Floor 4, right of elevator, left corridor.' },
+  { id:'4f-hackerspace',name:'Large Hackerspace', floor:4, cx:490, cy:165, w:80,  h:55,  type:'workspace',desc:'Large Hackerspace — main hacking area. Right of elevator, bottom.' },
+  // Right of corridor (south face): 3D Lab, TechVoid, Notarity, Folio.ai
+  { id:'4f-3d-lab',     name:'3D Lab',            floor:4, cx:590, cy:48,  w:100, h:88,  type:'studio',   desc:'3D Lab — 3D printing and fabrication. Right corridor, top.' },
+  { id:'4f-techvoid',   name:'TechVoid Room',     floor:4, cx:610, cy:152, w:140, h:55,  type:'workspace',track:'techbold',  desc:'TechVoid Room — techbold track. AI service desk autopilot challenge.' },
+  { id:'4f-notarity',   name:'Notarity Room',     floor:4, cx:680, cy:48,  w:100, h:55,  type:'meeting',  track:'notarity', desc:'Notarity Room — notarity track. Legal-tech booking flow challenge.' },
+  { id:'4f-folio-ai',   name:'Folio.ai Room',     floor:4, cx:720, cy:152, w:60,  h:88,  type:'meeting',  track:'proximata',desc:'Folio.ai Room — HOIV+proximata track. Smart glasses & AR agents. End of corridor.' },
 ];
 
 // Initialize UI
@@ -1970,6 +2107,7 @@ window.addEventListener("DOMContentLoaded", () => {
   loadPeople();
   switchSignageTab("map");
   initTelemetryHUD();
+  initWanderingPeople();
   
   // Poll weather, events, and people list every 10 minutes
   setInterval(fetchViennaWeather, 600000);
@@ -2013,15 +2151,16 @@ let highlightTimer = null;
 
 // Sample Checked-in People Data
 let samplePeople = [
+  // HOIV Team members — updated to new room IDs
   {
     id: "matheus",
     name: "Matheus Verweijen",
     role: "President",
     type: "team",
-    status: "🟢 Board Room",
-    location: "Board Room",
-    roomId: "5f-board-room",
-    floor: 5,
+    status: "\ud83d\udfe2 HOIV Innovation Desk",
+    location: "HOIV Innovation Desk",
+    roomId: "2f-innovation",
+    floor: 2,
     avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b695e0d7f56482729f11_Untitled%20design-9.avif"
   },
   {
@@ -2029,10 +2168,10 @@ let samplePeople = [
     name: "Judith Leonhard",
     role: "Vice President",
     type: "team",
-    status: "🟢 Coworking Zone A",
-    location: "Coworking Zone A",
-    roomId: "3f-coworking-a",
-    floor: 3,
+    status: "\ud83d\udfe2 Creative CoWorking",
+    location: "Creative CoWorking",
+    roomId: "1f-coworking",
+    floor: 1,
     avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6a0217779ca6bc4b341_Untitled%20design-10.avif"
   },
   {
@@ -2040,10 +2179,10 @@ let samplePeople = [
     name: "Jack Northwood",
     role: "Head of Finance & Operations",
     type: "team",
-    status: "🟢 Private Office 1",
-    location: "Private Office 1",
-    roomId: "5f-private-office-1",
-    floor: 5,
+    status: "\ud83d\udfe2 Private Studio",
+    location: "Private Studio",
+    roomId: "2f-studio",
+    floor: 2,
     avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6ad29c133d881aecf81_Untitled%20design-11.avif"
   },
   {
@@ -2051,10 +2190,10 @@ let samplePeople = [
     name: "Santino Schrader",
     role: "Head of People",
     type: "team",
-    status: "🟢 Founders Lounge",
-    location: "Founders Lounge",
-    roomId: "2f-lounge",
-    floor: 2,
+    status: "\ud83d\udfe2 Lobby & Reception",
+    location: "Lobby & Reception",
+    roomId: "0f-lobby",
+    floor: 0,
     avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6b9030b4da61eccbbd6_Untitled%20design-13.avif"
   },
   {
@@ -2062,10 +2201,10 @@ let samplePeople = [
     name: "Lena Krutzler",
     role: "Head of Marketing",
     type: "team",
-    status: "🟢 HOIV Cafe",
-    location: "HOIV Cafe",
-    roomId: "2f-cafe",
-    floor: 2,
+    status: "\ud83d\udfe2 Chill Zone",
+    location: "Chill Zone",
+    roomId: "4f-chill",
+    floor: 4,
     avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6c44872d03160bd2c83_Untitled%20design-14.avif"
   },
   {
@@ -2073,9 +2212,9 @@ let samplePeople = [
     name: "Sinah Lange",
     role: "Head of Events",
     type: "team",
-    status: "🟢 Pitch Stage",
-    location: "Pitch Stage",
-    roomId: "4f-pitch-stage",
+    status: "\ud83d\udfe2 TU Wien Robotics Lab",
+    location: "TU Wien Robotics Lab",
+    roomId: "4f-robotics",
     floor: 4,
     avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6cd9e982a005aefb74d_Untitled%20design-15.avif"
   },
@@ -2084,9 +2223,9 @@ let samplePeople = [
     name: "Constantin Ahlgrimm-Siess",
     role: "Head of Partnerships",
     type: "team",
-    status: "🟢 Networking Lounge",
-    location: "Networking Lounge",
-    roomId: "4f-networking",
+    status: "\ud83d\udfe2 Large Hackerspace",
+    location: "Large Hackerspace",
+    roomId: "4f-hackerspace",
     floor: 4,
     avatar: "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6d5b8162da4bb6dfa74_Untitled%20design-12.avif"
   },
@@ -2096,9 +2235,10 @@ let samplePeople = [
     role: "Community Manager",
     type: "volunteer",
     membership: "HOIV Social & Events",
-    status: "☕ At Cafe",
-    location: "HOIV Cafe",
-    roomId: "2f-cafe",
+    status: "\u2615 Kitchen F0",
+    location: "Kitchen",
+    roomId: "0f-kitchen",
+    floor: 0,
     avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face"
   },
   {
@@ -2106,9 +2246,10 @@ let samplePeople = [
     name: "Elena",
     role: "Acceleration Coach",
     type: "team",
-    status: "🟢 Present",
-    location: "Acceleration Hub",
-    roomId: "5f-acceleration",
+    status: "\ud83d\udfe2 HOIV Portfolio",
+    location: "HOIV Portfolio Cos",
+    roomId: "4f-portfolio",
+    floor: 4,
     avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&h=150&fit=crop&crop=face"
   },
   {
@@ -2117,9 +2258,10 @@ let samplePeople = [
     role: "Startup Founder",
     type: "guest",
     membership: "HOIV Startup Builder",
-    status: "💻 Coworking",
-    location: "Private Office 1",
-    roomId: "5f-private-office-1",
+    status: "\ud83d\udcbb Hacking",
+    location: "Large Hackerspace",
+    roomId: "4f-hackerspace",
+    floor: 4,
     avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&h=150&fit=crop&crop=face"
   },
   {
@@ -2128,9 +2270,10 @@ let samplePeople = [
     role: "Freelance Developer",
     type: "guest",
     membership: "HOIV Base",
-    status: "🟢 Present",
-    location: "Coworking Zone B",
-    roomId: "3f-coworking-b",
+    status: "\ud83d\udfe2 Hacker Room 2",
+    location: "Hacker Room 2",
+    roomId: "0f-hacker-2",
+    floor: 0,
     avatar: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&h=150&fit=crop&crop=face"
   },
   {
@@ -2139,9 +2282,10 @@ let samplePeople = [
     role: "Event Volunteer",
     type: "volunteer",
     membership: "HOIV Social & Events",
-    status: "📢 Pitch Stage",
-    location: "Pitch Stage",
-    roomId: "4f-pitch-stage",
+    status: "\ud83d\udce2 Event Hall",
+    location: "Event Hall",
+    roomId: "0f-event-hall",
+    floor: 0,
     avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face"
   },
   {
@@ -2149,9 +2293,10 @@ let samplePeople = [
     name: "David Weber",
     role: "Technical Support",
     type: "volunteer",
-    status: "🟢 Standby",
-    location: "Lobby Entrance",
-    roomId: "2f-entrance",
+    status: "\ud83d\udfe2 Volunteer Room",
+    location: "Volunteer Room",
+    roomId: "0f-volunteer",
+    floor: 0,
     avatar: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop&crop=face"
   }
 ];
@@ -3185,7 +3330,21 @@ function switchMapFloor(floor) {
   document.querySelectorAll(".floor-tab[data-floor]").forEach(tab => {
     tab.classList.toggle("active", parseInt(tab.dataset.floor) === floor);
   });
+  // Update floor label in dest card
+  const destFloor = document.getElementById("destFloor");
+  if (destFloor) destFloor.textContent = FLOOR_NAMES[floor] || `Floor ${floor}`;
   drawMap();
+}
+
+function updateDestCard(room) {
+  const destFloor = document.getElementById("destFloor");
+  const destName  = document.getElementById("destName");
+  const destDesc  = document.getElementById("destDesc");
+  if (destFloor) destFloor.textContent = FLOOR_NAMES[room.floor] || `Floor ${room.floor}`;
+  if (destName)  destName.textContent  = room.name;
+  if (destDesc)  destDesc.textContent  = room.desc;
+  const card = document.getElementById("destCard");
+  if (card) { card.style.display = "block"; card.style.opacity = "1"; }
 }
 
 // Telemetry Global Variables
@@ -3688,83 +3847,196 @@ function drawMap() {
   mapSvg.appendChild(dogPathLine);
   mapSvg.appendChild(dogAvatar);
 
-  {
-    // Draw Grid Lines (Blueprint)
-    for (let i = 20; i < 200; i += 20) {
+  { // Draw Grid Lines (20×20 units on 740×200 viewBox — 3.7:1 aspect ratio matches real building)
+    for (let x = 20; x < 740; x += 20) {
       const vLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      vLine.setAttribute("x1", i); vLine.setAttribute("y1", 0);
-      vLine.setAttribute("x2", i); vLine.setAttribute("y2", 180);
+      vLine.setAttribute("x1", x); vLine.setAttribute("y1", 0);
+      vLine.setAttribute("x2", x); vLine.setAttribute("y2", 200);
       vLine.setAttribute("stroke", "var(--map-grid-color)");
+      vLine.setAttribute("stroke-width", "0.5");
       mapSvg.insertBefore(vLine, dogPathLine);
-
+    }
+    for (let y = 20; y < 200; y += 20) {
       const hLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      hLine.setAttribute("x1", 0); hLine.setAttribute("y1", i);
-      hLine.setAttribute("x2", 200); hLine.setAttribute("y2", i);
+      hLine.setAttribute("x1", 0); hLine.setAttribute("y1", y);
+      hLine.setAttribute("x2", 740); hLine.setAttribute("y2", y);
       hLine.setAttribute("stroke", "var(--map-grid-color)");
+      hLine.setAttribute("stroke-width", "0.5");
       mapSvg.insertBefore(hLine, dogPathLine);
     }
+
+    // Building perimeter outline
+    const perimeter = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    perimeter.setAttribute("x", "2"); perimeter.setAttribute("y", "2");
+    perimeter.setAttribute("width", "736"); perimeter.setAttribute("height", "196");
+    perimeter.setAttribute("rx", "6");
+    perimeter.setAttribute("fill", "none");
+    perimeter.setAttribute("stroke", "var(--map-room-border)");
+    perimeter.setAttribute("stroke-width", "1.5");
+    mapSvg.insertBefore(perimeter, dogPathLine);
+
+    // Corridor centreline (horizontal, y=100 = midpoint of 200h viewBox)
+    const corridor = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    corridor.setAttribute("x1", "2"); corridor.setAttribute("y1", "100");
+    corridor.setAttribute("x2", "738"); corridor.setAttribute("y2", "100");
+    corridor.setAttribute("stroke", "rgba(250,151,64,0.08)");
+    corridor.setAttribute("stroke-width", "1");
+    corridor.setAttribute("stroke-dasharray", "6,6");
+    mapSvg.insertBefore(corridor, dogPathLine);
+
+    // Elevator zone boundaries (centre zone: x=310–430 on 740 wide)
+    const divL = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    divL.setAttribute("x1", "310"); divL.setAttribute("y1", "2");
+    divL.setAttribute("x2", "310"); divL.setAttribute("y2", "198");
+    divL.setAttribute("stroke", "rgba(250,151,64,0.08)");
+    divL.setAttribute("stroke-width", "1");
+    divL.setAttribute("stroke-dasharray", "3,7");
+    mapSvg.insertBefore(divL, dogPathLine);
+
+    const divR = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    divR.setAttribute("x1", "430"); divR.setAttribute("y1", "2");
+    divR.setAttribute("x2", "430"); divR.setAttribute("y2", "198");
+    divR.setAttribute("stroke", "rgba(250,151,64,0.08)");
+    divR.setAttribute("stroke-width", "1");
+    divR.setAttribute("stroke-dasharray", "3,7");
+    mapSvg.insertBefore(divR, dogPathLine);
   }
 
+  // Draw LiDAR Walls (Floor 4 only)
+  if (currentFloor === 4 && lidarWalls && lidarWalls.length > 0) {
+    const lidarPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    let d = "";
+    for (let i = 0; i < lidarWalls.length; i += 3) {
+      const p = lidarWalls[i];
+      const coords = toSvgCoords(p.x, p.y);
+      d += `M${coords.x.toFixed(1)},${coords.y.toFixed(1)}h0.5 `;
+    }
+    lidarPath.setAttribute("d", d);
+    lidarPath.setAttribute("stroke", "rgba(16, 185, 129, 0.3)");
+    lidarPath.setAttribute("stroke-width", "0.8");
+    lidarPath.setAttribute("fill", "none");
+    mapSvg.insertBefore(lidarPath, dogPathLine);
+  }
 
-  // Draw Lift Shaft
-  const liftG = document.createElementNS("http://www.w3.org/2000/svg", "g");
-  const liftCoords = toSvgCoords(currentFloor === 4 ? -7.1 : 25, currentFloor === 4 ? 8.48 : 25);
-  liftG.setAttribute("transform", `translate(${liftCoords.x}, ${liftCoords.y})`);
-  
-  const liftRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-  liftRect.setAttribute("x", "-10"); liftRect.setAttribute("y", "-10");
-  liftRect.setAttribute("width", "20"); liftRect.setAttribute("height", "20");
-  liftRect.setAttribute("rx", "4");
-  liftRect.setAttribute("fill", "var(--lift-bg)");
-  liftRect.setAttribute("stroke", "var(--lift-border)");
-  liftRect.setAttribute("stroke-width", "1");
-  liftG.appendChild(liftRect);
+  // Draw Robot Trajectory (Floor 4 only)
+  if (currentFloor === 4 && robotTrajectory && robotTrajectory.length > 0) {
+    const trajPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    let d = "";
+    for (let i = 0; i < robotTrajectory.length; i++) {
+      const p = robotTrajectory[i];
+      const coords = toSvgCoords(p.x, p.y);
+      if (i === 0) d += `M${coords.x.toFixed(1)},${coords.y.toFixed(1)}`;
+      else d += ` L${coords.x.toFixed(1)},${coords.y.toFixed(1)}`;
+    }
+    trajPath.setAttribute("d", d);
+    trajPath.setAttribute("stroke", "rgba(56, 189, 248, 0.4)");
+    trajPath.setAttribute("stroke-width", "1.2");
+    trajPath.setAttribute("stroke-dasharray", "2,3");
+    trajPath.setAttribute("fill", "none");
+    mapSvg.insertBefore(trajPath, dogPathLine);
+  }
 
-  const liftText = document.createElementNS("http://www.w3.org/2000/svg", "text");
-  liftText.setAttribute("y", "3"); liftText.setAttribute("text-anchor", "middle");
-  liftText.setAttribute("font-size", "9");
-  liftText.textContent = "🛗";
-  liftG.appendChild(liftText);
-  mapSvg.appendChild(liftG);
-
-  // Draw active rooms
+  // Draw rooms using new cx/cy/w/h schema
   const rooms = hoivRooms.filter(r => r.floor === currentFloor);
   rooms.forEach(room => {
     const isMatched = (lastDestId === room.id);
+    const isElevator = room.type === 'elevator';
+    const isRestricted = room.type === 'restricted' || room.type === 'utility';
+    const trackColor = room.track ? TRACK_COLORS[room.track] : null;
 
     const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    const svgCoords = toSvgCoords(room.x, room.y);
-    g.setAttribute("transform", `translate(${svgCoords.x}, ${svgCoords.y})`);
+    g.setAttribute("class", "map-room");
+    g.setAttribute("transform", `translate(${room.cx}, ${room.cy})`);
 
-    const w = 42;
-    const h = 22;
-
+    // Room rectangle
     const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    rect.setAttribute("x", -w/2); rect.setAttribute("y", -h/2);
-    rect.setAttribute("width", w); rect.setAttribute("height", h);
-    rect.setAttribute("rx", "5");
-    rect.setAttribute("fill", isMatched ? "rgba(250, 151, 64, 0.25)" : "var(--map-room-bg)");
-    rect.setAttribute("stroke", isMatched ? "var(--accent-color)" : "var(--map-room-border)");
-    rect.setAttribute("stroke-width", isMatched ? "2" : "1");
+    rect.setAttribute("x", -room.w / 2); rect.setAttribute("y", -room.h / 2);
+    rect.setAttribute("width", room.w); rect.setAttribute("height", room.h);
+    rect.setAttribute("rx", "4");
+
     if (isMatched) {
+      rect.setAttribute("fill", "rgba(250,151,64,0.22)");
+      rect.setAttribute("stroke", "var(--accent-color)");
+      rect.setAttribute("stroke-width", "2");
       rect.setAttribute("class", "blink-stroke");
+    } else if (isElevator) {
+      rect.setAttribute("fill", "var(--lift-bg)");
+      rect.setAttribute("stroke", "var(--lift-border)");
+      rect.setAttribute("stroke-width", "1.5");
+    } else if (trackColor) {
+      rect.setAttribute("fill", `${trackColor}18`);
+      rect.setAttribute("stroke", `${trackColor}55`);
+      rect.setAttribute("stroke-width", "1.5");
+    } else if (isRestricted) {
+      rect.setAttribute("fill", "rgba(239,68,68,0.05)");
+      rect.setAttribute("stroke", "rgba(239,68,68,0.2)");
+      rect.setAttribute("stroke-width", "1");
+    } else {
+      rect.setAttribute("fill", "var(--map-room-bg)");
+      rect.setAttribute("stroke", "var(--map-room-border)");
+      rect.setAttribute("stroke-width", "1");
     }
     g.appendChild(rect);
 
-    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    text.setAttribute("y", "2"); text.setAttribute("text-anchor", "middle");
-    text.setAttribute("font-size", "5.5");
-    text.setAttribute("font-weight", "600");
-    text.setAttribute("fill", isMatched ? "var(--text-primary)" : "var(--map-room-text)");
-    text.textContent = room.name.length > 12 ? room.name.substring(0, 11) + '..' : room.name;
-    g.appendChild(text);
+    // Track badge strip along top of room
+    if (trackColor && !isMatched) {
+      const badge = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      badge.setAttribute("x", -room.w / 2); badge.setAttribute("y", -room.h / 2);
+      badge.setAttribute("width", room.w); badge.setAttribute("height", "3");
+      badge.setAttribute("rx", "4");
+      badge.setAttribute("fill", trackColor);
+      badge.setAttribute("opacity", "0.7");
+      g.appendChild(badge);
+    }
 
+    // Room icon
     const icon = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    icon.setAttribute("y", "-6"); icon.setAttribute("text-anchor", "middle");
-    icon.setAttribute("font-size", "5");
-    icon.setAttribute("opacity", isMatched ? "0.9" : "0.5");
-    icon.textContent = getRoomIcon(room.type);
+    const hasRoom = room.h > 30;
+    icon.setAttribute("y", hasRoom ? "-4" : "3.5");
+    icon.setAttribute("text-anchor", "middle");
+    icon.setAttribute("font-size", isElevator ? "12" : "8");
+    icon.setAttribute("opacity", "0.85");
+    icon.textContent = isElevator ? "🛗" : getRoomIcon(room.type);
     g.appendChild(icon);
+
+    // Room label (only if tall enough)
+    if (room.h > 20) {
+      const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      label.setAttribute("y", hasRoom ? "6" : "3.5");
+      label.setAttribute("text-anchor", "middle");
+      const fontSize = room.w > 80 ? "6" : "5";
+      label.setAttribute("font-size", fontSize);
+      label.setAttribute("font-weight", "700");
+      label.setAttribute("fill", isMatched ? "var(--text-primary)" : (trackColor || "var(--map-room-text)"));
+      const maxChars = Math.floor(room.w / (Number(fontSize) * 0.65));
+      label.textContent = room.name.length > maxChars ? room.name.substring(0, maxChars - 2) + '..' : room.name;
+      g.appendChild(label);
+
+      // Track label for hackathon rooms
+      if (room.track && room.h > 35) {
+        const trackLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        trackLabel.setAttribute("y", hasRoom ? "13" : "11");
+        trackLabel.setAttribute("text-anchor", "middle");
+        trackLabel.setAttribute("font-size", "4.5");
+        trackLabel.setAttribute("font-weight", "600");
+        trackLabel.setAttribute("fill", trackColor || "var(--accent-color)");
+        trackLabel.setAttribute("opacity", "0.9");
+        trackLabel.textContent = `[${room.track.toUpperCase()} TRACK]`;
+        g.appendChild(trackLabel);
+      }
+    }
+
+    // Tooltip
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = `${room.name}\n${room.desc}`;
+    g.appendChild(title);
+
+    // Click handler
+    g.addEventListener("click", () => {
+      lastDestId = room.id;
+      updateDestCard(room);
+      drawMap();
+    });
 
     mapSvg.appendChild(g);
   });
@@ -3791,9 +4063,9 @@ function drawMap() {
 
     people.forEach((p, index) => {
       const radius = 5.5; // diameter 11px
-      const svgRoomCoords = toSvgCoords(room.x, room.y);
-      const avatarX = (svgRoomCoords.x + 15) - (index * 9);
-      const avatarY = svgRoomCoords.y + 11;
+      // Use cx/cy directly (new schema) — rooms already in SVG coords
+      const avatarX = (room.cx + room.w / 2 - 8) - (index * 12);
+      const avatarY = room.cy - room.h / 2 - 4; // float above room
       const clipId = `clip-${p.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
 
       const gAvatar = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -3875,6 +4147,7 @@ function drawMap() {
   });
 
   drawDog();
+  renderWanderers(mapSvg);
 }
 
 function drawDog() {
@@ -3884,7 +4157,10 @@ function drawDog() {
   if (dogPos.floor === currentFloor) {
     dogAvatar.style.display = "block";
     const svgCoords = toSvgCoords(dogPos.x, dogPos.y);
-    dogAvatar.setAttribute("transform", `translate(${svgCoords.x}, ${svgCoords.y}) rotate(${dogPos.yaw - 90})`);
+    // SVG dog faces right (east) by default. yaw=0 = east, 90 = south (SVG down).
+    // Robot yaw is in degrees; positive = CCW from east in robot frame → negate for SVG CW
+    const svgRotation = -dogPos.yaw;
+    dogAvatar.setAttribute("transform", `translate(${svgCoords.x}, ${svgCoords.y}) rotate(${svgRotation})`);
   } else {
     dogAvatar.style.display = "none";
   }
@@ -3903,6 +4179,118 @@ function getRoomIcon(type) {
     case "meeting": return "🤝";
     default: return "📍";
   }
+}
+
+// ============================================================
+// REMO-STYLE WANDERING PEOPLE
+// ============================================================
+const WANDERER_DEFS = [
+  { id:'wa1', label:'👩', color:'#818cf8', name:'Sofia M.', role:'Attendee' },
+  { id:'wa2', label:'👨', color:'#f472b6', name:'Luca B.', role:'Founder' },
+  { id:'wa3', label:'🧑', color:'#34d399', name:'Kai T.', role:'Hacker' },
+  { id:'wa4', label:'👩', color:'#fb923c', name:'Mia R.', role:'Mentor' },
+  { id:'wa5', label:'👨', color:'#60a5fa', name:'Tom S.', role:'Judge' },
+  { id:'wa6', label:'🧑', color:'#a78bfa', name:'Zoe K.', role:'Volunteer' },
+  { id:'wa7', label:'👩', color:'#f43f5e', name:'Nina P.', role:'Speaker' },
+];
+
+// Runtime state for each wanderer
+const wanderers = WANDERER_DEFS.map(d => ({
+  ...d,
+  x: 20 + Math.random() * 160,
+  y: 20 + Math.random() * 140,
+  tx: 20 + Math.random() * 160,
+  ty: 20 + Math.random() * 140,
+  speed: 0.25 + Math.random() * 0.2,
+  pauseUntil: 0,
+  dir: 1,
+}));
+
+let wanderRafId = null;
+
+function initWanderingPeople() {
+  if (wanderRafId) cancelAnimationFrame(wanderRafId);
+  wanderLoop();
+}
+
+function getWanderBounds(floor) {
+  // Keep within SVG viewBox with some padding
+  return { minX: 15, maxX: 185, minY: 15, maxY: 165 };
+}
+
+function wanderLoop() {
+  const now = Date.now();
+  const bounds = getWanderBounds(currentFloor);
+
+  wanderers.forEach(w => {
+    if (now < w.pauseUntil) return;
+
+    const dx = w.tx - w.x;
+    const dy = w.ty - w.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist < 1.5) {
+      // Arrived — pause then pick new target
+      w.pauseUntil = now + 1500 + Math.random() * 3500;
+      w.tx = bounds.minX + Math.random() * (bounds.maxX - bounds.minX);
+      w.ty = bounds.minY + Math.random() * (bounds.maxY - bounds.minY);
+      return;
+    }
+
+    w.dir = dx < 0 ? -1 : 1; // face direction of travel
+    w.x += (dx / dist) * w.speed;
+    w.y += (dy / dist) * w.speed;
+
+    // Update SVG element position directly for smooth animation
+    const el = document.getElementById('wanderer-' + w.id);
+    if (el) {
+      el.setAttribute('transform', `translate(${w.x.toFixed(1)}, ${w.y.toFixed(1)}) scale(${w.dir},1)`);
+    }
+  });
+
+  wanderRafId = requestAnimationFrame(wanderLoop);
+}
+
+function renderWanderers(svgEl) {
+  wanderers.forEach(w => {
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute('id', 'wanderer-' + w.id);
+    g.setAttribute('class', 'wanderer-node');
+    g.setAttribute('transform', `translate(${w.x.toFixed(1)}, ${w.y.toFixed(1)})`);
+
+    // Shadow halo
+    const halo = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    halo.setAttribute('r', '6.5');
+    halo.setAttribute('fill', w.color);
+    halo.setAttribute('opacity', '0.15');
+    g.appendChild(halo);
+
+    // Main bubble
+    const blob = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    blob.setAttribute('class', 'wanderer-blob');
+    blob.setAttribute('r', '5');
+    blob.setAttribute('fill', w.color);
+    blob.setAttribute('opacity', '0.82');
+    blob.setAttribute('stroke', 'rgba(255,255,255,0.3)');
+    blob.setAttribute('stroke-width', '0.6');
+    g.appendChild(blob);
+
+    // Emoji label
+    const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    txt.setAttribute('y', '3.5');
+    txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('font-size', '6');
+    txt.setAttribute('pointer-events', 'none');
+    txt.textContent = w.label;
+    g.appendChild(txt);
+
+    // Tooltip
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = `${w.name} · ${w.role}`;
+    g.appendChild(title);
+
+    svgEl.appendChild(g);
+  });
 }
 </script>
 
