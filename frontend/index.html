@@ -3982,7 +3982,7 @@ function getRoomIcon(type) {
   background:#000; box-shadow:0 8px 24px rgba(0,0,0,0.5); z-index:1000;">
   <img id="dogPipImg" alt="dog camera"
        style="width:100%; height:100%; object-fit:cover;"
-       src="http://10.10.42.241:4747/video">
+       src="/dog/cam-frame.jpg">
   <div style="position:absolute; left:8px; top:6px; color:#fa9740;
               font:600 11px 'Plus Jakarta Sans',sans-serif; letter-spacing:0.5px;">
     LAIKA · LIVE
@@ -3997,7 +3997,7 @@ function getRoomIcon(type) {
        background:rgba(7,9,14,0.93); padding:10px; box-sizing:border-box;
        flex-direction:column; gap:8px; align-items:stretch; justify-content:center;">
     <div style="color:#fa9740; font:700 10px monospace; letter-spacing:1px; text-transform:uppercase;">Camera URL</div>
-    <input id="pipUrlInput" type="text" placeholder="http://10.10.42.241:4747/video"
+    <input id="pipUrlInput" type="text" placeholder="http://10.10.42.241:4747"
       style="background:rgba(255,255,255,0.05); border:1px solid rgba(250,151,64,0.3);
              border-radius:6px; color:#f8fafc; font:12px monospace; padding:5px 8px;
              outline:none; width:100%; box-sizing:border-box;">
@@ -4013,15 +4013,24 @@ function getRoomIcon(type) {
 </div>
 <script>
 (function initDogCam(){
-  const DEFAULT = 'http://10.10.42.241:4747/video';
-  const LS_KEY  = 'laika_cam_url';
+  const DEFAULT = 'http://10.10.42.241:4747';
+  const LS_KEY  = 'laika_cam_base_url';
   const img     = document.getElementById('dogPipImg');
+  let bust = 0;
 
-  function applyUrl(url) {
-    img.src = url || DEFAULT;
+  // Poll /dog/cam-frame.jpg (same-origin proxy) every 150ms
+  function startPolling() {
+    setInterval(() => {
+      bust = (bust + 1) % 1000000;
+      img.src = '/dog/cam-frame.jpg?b=' + bust;
+    }, 150);
   }
+  startPolling();
 
-  applyUrl(localStorage.getItem(LS_KEY) || DEFAULT);
+  // Load current cam URL from backend on init
+  fetch('/dog/cam-url').then(r => r.json()).then(d => {
+    localStorage.setItem(LS_KEY, d.url);
+  }).catch(() => {});
 
   window.openPipSettings = function(e) {
     e.stopPropagation();
@@ -4034,10 +4043,15 @@ function getRoomIcon(type) {
     document.getElementById('pipSettings').style.display = 'none';
   };
   window.savePipUrl = function() {
-    const val = document.getElementById('pipUrlInput').value.trim();
+    const val = document.getElementById('pipUrlInput').value.trim().replace(/\/$/, '');
     const url  = val || DEFAULT;
     localStorage.setItem(LS_KEY, url);
-    applyUrl(url);
+    // Push to backend so proxy uses new address
+    fetch('/dog/cam-url', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url})
+    });
     closePipSettings();
   };
 })();

@@ -220,6 +220,37 @@ from backend.dog_camera import DogCamera
 
 _dog_camera: Optional["DogCamera"] = None
 _foxglove_sim: Optional[Any] = None
+_ip_cam_url: str = os.environ.get("IP_CAM_URL", "http://10.10.42.241:4747")
+
+
+class CamUrlRequest(BaseModel):
+    url: str
+
+
+@app.post("/dog/cam-url")
+async def set_cam_url(req: CamUrlRequest):
+    global _ip_cam_url
+    _ip_cam_url = req.url.rstrip("/")
+    return {"ok": True, "url": _ip_cam_url}
+
+
+@app.get("/dog/cam-url")
+async def get_cam_url():
+    return {"url": _ip_cam_url}
+
+
+@app.get("/dog/cam-frame.jpg")
+async def dog_cam_frame():
+    """Proxy a single JPEG snapshot from the IP camera (avoids browser cross-origin block)."""
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            resp = await client.get(f"{_ip_cam_url}/shot.jpg")
+        if resp.status_code != 200:
+            return Response(status_code=503)
+        return Response(content=resp.content, media_type="image/jpeg",
+                        headers={"Cache-Control": "no-store"})
+    except Exception:
+        return Response(status_code=503)
 
 
 @app.get("/dog/latest.jpg")
