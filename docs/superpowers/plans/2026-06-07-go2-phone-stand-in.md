@@ -26,7 +26,7 @@
 **Modify:**
 - `backend/main.py` — Add `/dog/latest.jpg`, `/dog/health`, `/ws/dog/imu`, `/ws/dog/goal` routes; lifespan starts `dog_camera` + (opt) `foxglove_sim`; create singleton `Go2Client` in `app.state`; broadcast dog state on `/ws/display`.
 - `backend/go2_client.py` — Refactor to `Go2Client` class with persistent connection + queue; preserve `send_navigation_goal()` function as compatibility shim so existing tests pass.
-- `frontend/display.html` — Add camera PiP `<img>` and dog dot on LiDAR map canvas; read dog state from existing display WS.
+- `frontend/index.html (?view=signage)` — Add camera PiP `<img>` and dog dot on LiDAR map canvas; read dog state from existing display WS.
 - `requirements.txt` — Add `opencv-python==4.10.0.84`.
 - `README.md` — "Demo modes" section.
 
@@ -366,7 +366,7 @@ git commit -m "feat(dog): DogState module + /ws/dog/imu endpoint + phone-side sk
 **Files:**
 - Create: `backend/dog_camera.py`
 - Create: `tests/test_dog_camera.py`
-- Modify: `backend/main.py` (routes + lifespan start), `requirements.txt`, `frontend/display.html`
+- Modify: `backend/main.py` (routes + lifespan start), `requirements.txt`, `frontend/index.html (?view=signage)`
 
 - [ ] **Step 2.1: Add `opencv-python` to `requirements.txt`**
 
@@ -646,13 +646,15 @@ with TestClient(app) as c:
 
 Expected: `health {'ok': False, ...}` and `jpg 503`.
 
-- [ ] **Step 2.9: Add PiP `<img>` to `frontend/display.html`**
+- [ ] **Step 2.9: Add PiP `<img>` to `frontend/index.html` (signage view only)**
 
-Find the closing `</body>` tag in `frontend/display.html` and insert just before it:
+The signage page is `frontend/index.html?view=signage`; body class `view-signage` toggles its layout. The PiP must only render in signage mode (hidden in `view-doorbell`).
+
+Find the closing `</body>` tag in `frontend/index.html` and insert just before it:
 
 ```html
-<!-- Dog stand-in camera PiP (Task 2) -->
-<div id="dogPip" style="
+<!-- Dog stand-in camera PiP (Task 2) — signage-only -->
+<div id="dogPip" class="signage-view" style="
   position:fixed; right:24px; bottom:24px; width:200px; height:150px;
   border:2px solid rgba(250,151,64,0.35); border-radius:12px; overflow:hidden;
   background:#000; box-shadow:0 8px 24px rgba(0,0,0,0.5); z-index:1000;">
@@ -666,6 +668,9 @@ Find the closing `</body>` tag in `frontend/display.html` and insert just before
 </div>
 <script>
   (function pollDogCam(){
+    // The existing CSS rule `body.view-doorbell .signage-view { display: none }`
+    // automatically hides the PiP on the doorbell page.
+    if (!document.body.classList.contains('view-signage')) return;
     const img = document.getElementById('dogPipImg');
     let bust = 0;
     setInterval(() => {
@@ -689,7 +694,7 @@ Expected: all tests pass (pre-existing + new ones from Tasks 1–2).
 ```bash
 cd "/Users/jeromtom/Documents/START HACK Vienna" && \
 git add backend/dog_camera.py tests/test_dog_camera.py backend/main.py \
-        requirements.txt frontend/display.html && \
+        requirements.txt frontend/index.html (?view=signage) && \
 git commit -m "feat(dog): camera grabber + /dog/latest.jpg + signage PiP"
 ```
 
@@ -701,7 +706,7 @@ git commit -m "feat(dog): camera grabber + /dog/latest.jpg + signage PiP"
 - Modify: `backend/dog_state.py` (add `ingest_imu` with step detector)
 - Modify: `tests/test_dog_state.py` (add step detector tests)
 - Modify: `backend/main.py` (use `ingest_imu` in the WS handler; broadcast `dog_state` on `/ws/display`)
-- Modify: `frontend/display.html` (render dog dot on the LiDAR map)
+- Modify: `frontend/index.html (?view=signage)` (render dog dot on the LiDAR map)
 
 - [ ] **Step 3.1: Write failing test for step detector**
 
@@ -914,13 +919,14 @@ async def dog_imu_ws(ws: WebSocket):
         pass
 ```
 
-- [ ] **Step 3.6: Render the dog dot on `frontend/display.html`**
+- [ ] **Step 3.6: Render the dog dot on `frontend/index.html` (signage view)**
 
-Find the existing PiP `<script>` block added in Task 2 in `frontend/display.html` and append (do NOT replace — keep the camera poller):
+Find the existing PiP `<script>` block added in Task 2 in `frontend/index.html` and append a new `<script>` block right after it (do NOT replace — keep the camera poller). Like the PiP, this dot is signage-only:
 
 ```html
 <script>
 (function dogDotOverlay(){
+  if (!document.body.classList.contains('view-signage')) return;
   // Render a small marker for Laika's simulated position over the LiDAR map.
   // The LiDAR map already exists in this page; we overlay a fixed-position
   // dot scaled into the map's bounding box.
@@ -984,7 +990,7 @@ Expected: all green.
 
 ```bash
 cd "/Users/jeromtom/Documents/START HACK Vienna" && \
-git add backend/dog_state.py tests/test_dog_state.py backend/main.py frontend/display.html && \
+git add backend/dog_state.py tests/test_dog_state.py backend/main.py frontend/index.html (?view=signage) && \
 git commit -m "feat(dog): pedometer step detector + dog_state broadcast + display dot"
 ```
 
@@ -1316,7 +1322,7 @@ Laika has three modes, selected by env vars:
 2. `IRIUN_DEVICE_INDEX` defaults to `0`; bump it (e.g. `IRIUN_DEVICE_INDEX=1`) if the wrong webcam shows up.
 3. Open `http://<laptop-ip>:8000/static/dog.html` on the phone in Chrome.
 4. Tap **Grant sensors**, then tap **Set origin** while facing the building's front entrance — that becomes map +x.
-5. Open the signage screen at `http://<laptop-ip>:8000/static/display.html` on a second laptop. You'll see the phone's camera as a PiP and a moving orange dot as the phone walks.
+5. Open the signage screen at `http://<laptop-ip>:8000/static/index.html?view=signage` on a second laptop. You'll see the phone's camera as a PiP and a moving orange dot as the phone walks.
 
 ### Real-robot setup (post-hack)
 
