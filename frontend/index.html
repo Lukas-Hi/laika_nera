@@ -3982,22 +3982,65 @@ function getRoomIcon(type) {
   background:#000; box-shadow:0 8px 24px rgba(0,0,0,0.5); z-index:1000;">
   <img id="dogPipImg" alt="dog camera"
        style="width:100%; height:100%; object-fit:cover;"
-       src="/dog/latest.jpg">
+       src="http://10.10.42.241:4747/video">
   <div style="position:absolute; left:8px; top:6px; color:#fa9740;
               font:600 11px 'Plus Jakarta Sans',sans-serif; letter-spacing:0.5px;">
     LAIKA · LIVE
   </div>
+  <!-- Edit camera URL button -->
+  <button id="pipEditBtn" onclick="openPipSettings(event)" title="Edit camera URL"
+    style="position:absolute; right:6px; top:4px; background:rgba(0,0,0,0.45);
+           border:1px solid rgba(250,151,64,0.3); border-radius:6px; color:#fa9740;
+           font-size:11px; cursor:pointer; padding:2px 6px; line-height:1.4;">✎</button>
+  <!-- Settings panel -->
+  <div id="pipSettings" style="display:none; position:absolute; inset:0;
+       background:rgba(7,9,14,0.93); padding:10px; box-sizing:border-box;
+       flex-direction:column; gap:8px; align-items:stretch; justify-content:center;">
+    <div style="color:#fa9740; font:700 10px monospace; letter-spacing:1px; text-transform:uppercase;">Camera URL</div>
+    <input id="pipUrlInput" type="text" placeholder="http://10.10.42.241:4747/video"
+      style="background:rgba(255,255,255,0.05); border:1px solid rgba(250,151,64,0.3);
+             border-radius:6px; color:#f8fafc; font:12px monospace; padding:5px 8px;
+             outline:none; width:100%; box-sizing:border-box;">
+    <div style="display:flex; gap:6px;">
+      <button onclick="savePipUrl()" style="flex:1; background:rgba(250,151,64,0.15);
+        border:1px solid rgba(250,151,64,0.4); border-radius:6px; color:#fa9740;
+        font:600 11px sans-serif; cursor:pointer; padding:5px;">Save</button>
+      <button onclick="closePipSettings()" style="flex:1; background:rgba(255,255,255,0.05);
+        border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#64748b;
+        font:600 11px sans-serif; cursor:pointer; padding:5px;">Cancel</button>
+    </div>
+  </div>
 </div>
 <script>
-  (function pollDogCam(){
-    if (!document.body.classList.contains('view-signage')) return;
-    const img = document.getElementById('dogPipImg');
-    let bust = 0;
-    setInterval(() => {
-      bust = (bust + 1) % 100000;
-      img.src = '/dog/latest.jpg?b=' + bust;
-    }, 200);
-  })();
+(function initDogCam(){
+  const DEFAULT = 'http://10.10.42.241:4747/video';
+  const LS_KEY  = 'laika_cam_url';
+  const img     = document.getElementById('dogPipImg');
+
+  function applyUrl(url) {
+    img.src = url || DEFAULT;
+  }
+
+  applyUrl(localStorage.getItem(LS_KEY) || DEFAULT);
+
+  window.openPipSettings = function(e) {
+    e.stopPropagation();
+    const panel = document.getElementById('pipSettings');
+    document.getElementById('pipUrlInput').value =
+      localStorage.getItem(LS_KEY) || DEFAULT;
+    panel.style.display = 'flex';
+  };
+  window.closePipSettings = function() {
+    document.getElementById('pipSettings').style.display = 'none';
+  };
+  window.savePipUrl = function() {
+    const val = document.getElementById('pipUrlInput').value.trim();
+    const url  = val || DEFAULT;
+    localStorage.setItem(LS_KEY, url);
+    applyUrl(url);
+    closePipSettings();
+  };
+})();
 </script>
 <script>
 (function dogDotOverlay(){
