@@ -235,11 +235,23 @@ async def dog_imu_ws(ws: WebSocket):
             if kind == "origin":
                 _dog_state.set_origin(float(msg["alpha"]))
             elif kind == "imu":
-                _dog_state.touch()
-                if msg.get("alpha") is not None and _dog_state.alpha0 is not None:
-                    import math
-                    yaw_deg = float(msg["alpha"]) - _dog_state.alpha0
-                    _dog_state.yaw = math.radians(((yaw_deg + 180) % 360) - 180)
+                alpha = msg.get("alpha")
+                if alpha is None:
+                    continue
+                _dog_state.ingest_imu(
+                    alpha=float(alpha),
+                    ax=float(msg.get("ax", 0.0)),
+                    ay=float(msg.get("ay", 0.0)),
+                    az=float(msg.get("az", 9.81)),
+                )
+                await _broadcast({
+                    "type": "dog_state",
+                    "x": _dog_state.x,
+                    "y": _dog_state.y,
+                    "yaw": _dog_state.yaw,
+                    "battery": _dog_state.battery,
+                    "stale": _dog_state.stale,
+                })
     except WebSocketDisconnect:
         pass
 

@@ -3998,5 +3998,44 @@ function getRoomIcon(type) {
     }, 200);
   })();
 </script>
+<script>
+(function dogDotOverlay(){
+  if (!document.body.classList.contains('view-signage')) return;
+  const dot = document.createElement('div');
+  dot.id = 'dogDot';
+  dot.style.cssText = `
+    position: fixed; width: 14px; height: 14px; border-radius: 50%;
+    background: #fa9740; box-shadow: 0 0 12px rgba(250,151,64,0.8);
+    transform: translate(-50%, -50%); pointer-events: none; z-index: 999;
+    transition: left 120ms linear, top 120ms linear, opacity 200ms linear;
+    opacity: 0;
+  `;
+  document.body.appendChild(dot);
+
+  const pip = document.getElementById('dogPip');
+
+  function place(x, y) {
+    const box = (pip ? pip.getBoundingClientRect()
+                      : { left: 24, top: 24, width: 200, height: 150 });
+    const px = box.left + box.width  * 0.5 + Math.max(-1, Math.min(1, x / 8)) * (box.width  * 0.45);
+    const py = box.top  + box.height * 0.5 - Math.max(-1, Math.min(1, y / 8)) * (box.height * 0.45);
+    dot.style.left = px + 'px';
+    dot.style.top  = py + 'px';
+    dot.style.opacity = '1';
+  }
+
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/ws/display`);
+  ws.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m.type === 'dog_state') {
+        if (m.stale) { dot.style.opacity = '0.25'; }
+        place(m.x || 0, m.y || 0);
+      }
+    } catch {}
+  };
+})();
+</script>
 </body>
 </html>
