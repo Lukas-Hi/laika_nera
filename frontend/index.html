@@ -1590,6 +1590,25 @@
           </div>
         </div>
         
+        <!-- Latency Badge -->
+        <div id="latencyBadge" class="lat-fast" onclick="toggleLatencyPanel(event)" title="Click for breakdown">
+          ⚡ --
+          <div id="latencyPanel">
+            <div class="lat-row" id="latRowLookup" style="display:none">
+              <span class="lat-label">lookup</span>
+              <span class="lat-val" id="latValLookup">--</span>
+            </div>
+            <div class="lat-row" id="latRowExternal" style="display:none">
+              <span class="lat-label">search</span>
+              <span class="lat-val" id="latValExternal">--</span>
+            </div>
+            <div class="lat-row lat-total">
+              <span class="lat-label">total</span>
+              <span class="lat-val" id="latValTotal">--</span>
+            </div>
+          </div>
+        </div>
+
         <!-- Live Vienna Clock & Date -->
         <div style="text-align: right; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; flex-shrink: 0; min-width: 110px;">
           <div class="signage-time" id="signageTime" style="font-size: 1.6rem; font-weight: 800; line-height: 1; color: var(--accent-color);">00:00</div>
@@ -1637,24 +1656,6 @@
         <div class="signage-sidebar" style="display: flex; flex-direction: column; gap: 16px;">
           <!-- Idle banner — visible when no destination is active -->
           <div id="signageIdle" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 16px;text-align:center;">
-            <div id="latencyBadge" class="lat-fast" onclick="toggleLatencyPanel(event)" title="Click for breakdown">
-              ⚡ --
-              <div id="latencyPanel">
-                <div class="lat-row" id="latRowLookup" style="display:none">
-                  <span class="lat-label">lookup</span>
-                  <span class="lat-val" id="latValLookup">--</span>
-                </div>
-                <div class="lat-row" id="latRowExternal" style="display:none">
-                  <span class="lat-label">search</span>
-                  <span class="lat-val" id="latValExternal">--</span>
-                </div>
-                <div class="lat-row lat-total">
-                  <span class="lat-label">total</span>
-                  <span class="lat-val" id="latValTotal">--</span>
-                </div>
-              </div>
-            </div>
-          </div>
 
           <!-- Destination Display -->
           <div class="dest-card" id="destCard">
