@@ -49,10 +49,25 @@ cp .env.example .env
 # Optional: GO2_WS_URL (ws://<robot-ip>:8765)
 ```
 
-### 3. Expose backend for ElevenLabs webhooks
+### 3. Set up Cloudflare Tunnel (one-time)
 ```bash
-ngrok http 8000
+brew install cloudflared
+cloudflared login                                        # browser opens → authorize jeromtom.com
+cloudflared tunnel create laika                          # note the tunnel ID printed
+cloudflared tunnel route dns laika laika.jeromtom.com   # permanent DNS CNAME
 ```
+
+Create `~/.cloudflared/config.yml` (replace `<TUNNEL-ID>` with the ID from above):
+```yaml
+tunnel: laika
+credentials-file: /Users/jeromtom/.cloudflared/<TUNNEL-ID>.json
+ingress:
+  - hostname: laika.jeromtom.com
+    service: http://localhost:8000
+  - service: http_status:404
+```
+
+Set `PUBLIC_BASE_URL=https://laika.jeromtom.com` in your `.env`. This step is one-time — the DNS record and tunnel credentials persist.
 
 ### 4. Configure ElevenLabs agent
 - Create agent at https://elevenlabs.io/app/conversational-ai
@@ -61,32 +76,33 @@ ngrok http 8000
 
 | Tool | Endpoint | Parameters |
 |---|---|---|
-| `navigate_to` | `POST /webhook/navigate` | `destination_query: string` |
-| `register_guest` | `POST /webhook/register-guest` | `guest_name: string`, `visitor_type: string` |
-| `check_person` | `POST /webhook/check-person` | `person_name: string` |
-| `show_event` | `POST /webhook/show-event` | `event_query: string` |
+| `navigate_to` | `POST https://laika.jeromtom.com/webhook/navigate` | `destination_query: string` |
+| `register_guest` | `POST https://laika.jeromtom.com/webhook/register-guest` | `guest_name: string`, `visitor_type: string` |
+| `check_person` | `POST https://laika.jeromtom.com/webhook/check-person` | `person_name: string` |
+| `show_event` | `POST https://laika.jeromtom.com/webhook/show-event` | `event_query: string` |
 
 - Copy the Agent ID into `.env` as `ELEVENLABS_AGENT_ID`
 
 ### 5. Run
 ```bash
-uvicorn backend.main:app --host 0.0.0.0 --port 8000
+./start.sh
 ```
+
+This starts the Cloudflare Tunnel and the backend together. On Ctrl+C both processes exit cleanly.
 
 Open doorbell screen on your laptop, signage screen on teammate's laptop. Click 🔔 and speak.
 
 ## Latency
 
-End-to-end ring-to-display target: **< 500 ms**
+End-to-end ring-to-display target: **< 500 ms** — live latency shown on the signage screen after each navigation.
 
 | Leg | Typical |
 |---|---|
 | ElevenLabs STT + intent | ~300 ms |
+| CF Tunnel webhook leg | ~15 ms |
 | Fuzzy match | < 5 ms |
 | WebSocket broadcast | < 5 ms (LAN) |
 | Browser DOM update | < 16 ms |
-
-Latency of the last update is shown live on the signage screen.
 
 ## Go2 Integration
 
