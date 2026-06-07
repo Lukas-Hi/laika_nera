@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import random
 import re
 import time
 from contextlib import asynccontextmanager
@@ -26,11 +27,12 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+_BOARD_MEMBER_IDS = ["matheus", "judith", "jack", "santino", "lena", "sinah", "constantin"]
+
 
 async def simulate_people_movement():
-    import random
     rooms = list(_directory._rooms.keys())
-    board_member_ids = ["matheus", "judith", "jack", "santino", "lena", "sinah", "constantin"]
+    board_member_ids = _BOARD_MEMBER_IDS
     
     while True:
         try:
@@ -198,7 +200,7 @@ async def start_session():
 
 @app.get("/api/v1/people")
 async def get_people():
-    board_member_ids = {"matheus", "judith", "jack", "santino", "lena", "sinah", "constantin"}
+    board_member_ids = _BOARD_MEMBER_IDS
     people_list = []
     for p_id, p in _directory._people.items():
         if p_id in board_member_ids:

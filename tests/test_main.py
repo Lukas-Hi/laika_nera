@@ -60,9 +60,7 @@ def test_webhook_updates_status(mock_go2, mock_yodeck, client):
     assert "Pitch" in data["destination"]["name"]
 
 
-@patch("backend.main.send_to_screen", new_callable=AsyncMock)
-@patch("backend.main.send_navigation_goal", new_callable=AsyncMock)
-def test_show_image_known_key(mock_go2, mock_yodeck, client):
+def test_show_image_known_key(client):
     resp = client.post("/webhook/show-image", json={"image_key": "schedule_day2"})
     assert resp.status_code == 200
     data = resp.json()
@@ -70,9 +68,7 @@ def test_show_image_known_key(mock_go2, mock_yodeck, client):
     assert "schedule_day2" in data["url"]
 
 
-@patch("backend.main.send_to_screen", new_callable=AsyncMock)
-@patch("backend.main.send_navigation_goal", new_callable=AsyncMock)
-def test_show_image_unknown_key(mock_go2, mock_yodeck, client):
+def test_show_image_unknown_key(client):
     resp = client.post("/webhook/show-image", json={"image_key": "doesnotexist"})
     assert resp.status_code == 200
     assert resp.json()["found"] is False
