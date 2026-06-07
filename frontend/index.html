@@ -2620,6 +2620,7 @@ function showSearchToast(answer) {
 }
 
 let welcomeTimer = null;
+let _pulseResetTimer = null;
 function showWelcome(d) {
   const overlay = document.getElementById("welcomeOverlay");
   document.getElementById("welcomeName").textContent = d.name || "Guest";
@@ -2670,10 +2671,11 @@ function showPersonCard(d) {
 
   const pulseCircle = document.querySelector('#dogAvatar .dog-pulse');
   if (pulseCircle) {
+    if (_pulseResetTimer) clearTimeout(_pulseResetTimer);
     pulseCircle.style.stroke = '#38bdf8';
     pulseCircle.classList.add('dog-pulse-person');
-    setTimeout(() => {
-      pulseCircle.style.stroke = '#10b981';
+    _pulseResetTimer = setTimeout(() => {
+      pulseCircle.style.stroke = '';
       pulseCircle.classList.remove('dog-pulse-person');
     }, 20000);
   }
@@ -2691,12 +2693,18 @@ function showPersonCard(d) {
   if (welcomeTimer) clearTimeout(welcomeTimer);
   welcomeTimer = setTimeout(() => {
     overlay.classList.remove("visible");
+    if (_pulseResetTimer) clearTimeout(_pulseResetTimer);
+    const pc = document.querySelector('#dogAvatar .dog-pulse');
+    if (pc) { pc.style.stroke = ''; pc.classList.remove('dog-pulse-person'); }
   }, 6000);
 
   // Click to dismiss early
   overlay.onclick = () => {
     overlay.classList.remove("visible");
     if (welcomeTimer) clearTimeout(welcomeTimer);
+    if (_pulseResetTimer) clearTimeout(_pulseResetTimer);
+    const pc = document.querySelector('#dogAvatar .dog-pulse');
+    if (pc) { pc.style.stroke = ''; pc.classList.remove('dog-pulse-person'); }
   };
 
   // Highlight person on map with custom pulse halo
