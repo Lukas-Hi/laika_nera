@@ -3982,7 +3982,7 @@ function getRoomIcon(type) {
   background:#000; box-shadow:0 8px 24px rgba(0,0,0,0.5); z-index:1000;">
   <img id="dogPipImg" alt="dog camera"
        style="width:100%; height:100%; object-fit:cover;"
-       src="/dog/cam-frame.jpg">
+       src="/dog/cam-stream">
   <div style="position:absolute; left:8px; top:6px; color:#fa9740;
               font:600 11px 'Plus Jakarta Sans',sans-serif; letter-spacing:0.5px;">
     LAIKA · LIVE
@@ -4018,14 +4018,13 @@ function getRoomIcon(type) {
   const img     = document.getElementById('dogPipImg');
   let bust = 0;
 
-  // Poll /dog/cam-frame.jpg (same-origin proxy) every 150ms
-  function startPolling() {
-    setInterval(() => {
-      bust = (bust + 1) % 1000000;
-      img.src = '/dog/cam-frame.jpg?b=' + bust;
-    }, 150);
+  function connectStream() {
+    img.src = '/dog/cam-stream?b=' + Date.now();
   }
-  startPolling();
+  img.onerror = () => {
+    setTimeout(connectStream, 1000);
+  };
+  connectStream();
 
   // Load current cam URL from backend on init
   fetch('/dog/cam-url').then(r => r.json()).then(d => {

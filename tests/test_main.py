@@ -232,4 +232,24 @@ async def test_ip_camera_grab_loop_override():
         main._latest_ip_cam_time = orig_time
 
 
+def test_dog_cam_stream(client):
+    import time
+    from backend import main
+    orig_frame = main._latest_ip_cam_frame
+    orig_time = main._latest_ip_cam_time
+    
+    try:
+        main._latest_ip_cam_frame = b"fake-ip-cam-frame"
+        main._latest_ip_cam_time = time.monotonic()
+        
+        resp = client.get("/dog/cam-stream?max_frames=1")
+        assert resp.status_code == 200
+        assert "multipart/x-mixed-replace" in resp.headers["content-type"]
+        assert b"fake-ip-cam-frame" in resp.content
+    finally:
+        main._latest_ip_cam_frame = orig_frame
+        main._latest_ip_cam_time = orig_time
+
+
+
 

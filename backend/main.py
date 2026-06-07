@@ -215,7 +215,7 @@ async def _broadcast(payload: dict) -> None:
 
 # ── Dog stand-in (phone IMU + camera) ─────────────────────────────────────────
 
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from backend.dog_state import state as _dog_state
 from backend.dog_camera import DogCamera
 
@@ -328,6 +328,44 @@ async def dog_cam_frame():
                             headers={"Cache-Control": "no-store"})
             
     return Response(status_code=503)
+
+
+@app.get("/dog/cam-stream")
+async def dog_cam_stream(request: Request, max_frames: Optional[int] = None):
+    """Stream live video from the IP camera, falling back to the webcam, using multipart/x-mixed-replace."""
+    async def mjpeg_generator():
+        boundary = b"frame"
+        frames_sent = 0
+        while True:
+            if await request.is_disconnected():
+                logger.info("Client disconnected from /dog/cam-stream")
+                break
+            if max_frames is not None and frames_sent >= max_frames:
+                break
+                
+            frame = None
+            if _latest_ip_cam_frame is not None and (time.monotonic() - _latest_ip_cam_time) < 3.0:
+                frame = _latest_ip_cam_frame
+            elif _dog_camera is not None:
+                frame = _dog_camera.latest_jpeg()
+                
+            if frame is not None:
+                yield (
+                    b"--" + boundary + b"\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n"
+                    + frame + b"\r\n"
+                )
+                frames_sent += 1
+                await asyncio.sleep(0.05)
+            else:
+                await asyncio.sleep(0.2)
+                
+    return StreamingResponse(
+        mjpeg_generator(),
+        media_type="multipart/x-mixed-replace; boundary=frame"
+    )
+
+
 
 
 @app.get("/dog/latest.jpg")
