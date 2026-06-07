@@ -82,7 +82,7 @@ async def lifespan(app_: FastAPI):
         None, firecrawl_service.setup_monitor, webhook_url
     )
 
-    global _dog_camera
+    global _dog_camera, _foxglove_sim
     if os.environ.get("DOG_CAMERA_ENABLED", "1") == "1":
         try:
             from backend.dog_camera import from_env as _dog_camera_from_env
@@ -92,6 +92,18 @@ async def lifespan(app_: FastAPI):
         except Exception as e:
             logger.warning("dog_camera failed to start: %s", e)
             _dog_camera = None
+
+    if os.environ.get("FOXGLOVE_SIM", "0") == "1":
+        try:
+            from backend.foxglove_sim import FoxgloveSim
+            _foxglove_sim = FoxgloveSim(
+                host=os.environ.get("FOXGLOVE_SIM_HOST", "0.0.0.0"),
+                port=int(os.environ.get("FOXGLOVE_SIM_PORT", "8765")),
+            )
+            await _foxglove_sim.start()
+        except Exception as e:
+            logger.warning("foxglove_sim failed to start: %s", e)
+            _foxglove_sim = None
 
     movement_task = asyncio.create_task(simulate_people_movement())
     yield
@@ -104,6 +116,8 @@ async def lifespan(app_: FastAPI):
 
     if _dog_camera is not None:
         _dog_camera.stop()
+    if _foxglove_sim is not None:
+        await _foxglove_sim.stop()
 
 
 app = FastAPI(title="Laika Voice Concierge", lifespan=lifespan)
@@ -205,6 +219,7 @@ from backend.dog_camera import DogCamera
 
 
 _dog_camera: Optional["DogCamera"] = None
+_foxglove_sim: Optional[Any] = None
 
 
 @app.get("/dog/latest.jpg")
