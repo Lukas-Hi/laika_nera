@@ -1,5 +1,4 @@
 #!/bin/bash
-set -e
 
 echo "Starting Cloudflare Tunnel (laika → laika.jeromtom.com)..."
 cloudflared tunnel run laika &
