@@ -240,17 +240,23 @@ async def webhook_navigate(req: NavigateRequest, background_tasks: BackgroundTas
     _current_destination = payload
     _last_update = datetime.now(timezone.utc).isoformat()
 
-    latency_ms = round((time.monotonic() - t0) * 1000, 1)
-    _last_latency_ms = latency_ms
+    t1 = time.monotonic()
+    lookup_ms = round((t1 - t0) * 1000, 1)
 
-    await _broadcast({**payload, "latency_ms": latency_ms})
+    await _broadcast({**payload,
+        "event": "destination",
+        "latency_ms": lookup_ms,
+        "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
+    })
+    total_ms = round((time.monotonic() - t0) * 1000, 1)
+    _last_latency_ms = total_ms
 
     background_tasks.add_task(send_to_screen, match)
     background_tasks.add_task(send_navigation_goal, match)
 
     return {
         "matched":     True,
-        "latency_ms":  latency_ms,
+        "latency_ms":  total_ms,
         **payload,
         "x":   match.x,
         "y":   match.y,
@@ -277,12 +283,14 @@ async def webhook_register_guest(req: RegisterGuestRequest):
 
 @app.post("/webhook/check-person")
 async def webhook_check_person(req: CheckPersonRequest):
+    t0 = time.monotonic()
     match = _directory.fuzzy_match(req.person_name)
     if match is None:
         return {"found": False}
-    
+
     room_name = match.details.get("room_name") if match.type == "person" else match.description
-    
+    lookup_ms = round((time.monotonic() - t0) * 1000, 1)
+
     await _broadcast({
         "event": "person",
         "name": match.name,
@@ -292,24 +300,30 @@ async def webhook_check_person(req: CheckPersonRequest):
         "y": match.y,
         "title": match.details.get("title") if match.type == "person" else "",
         "checked_in": True,
-        "avatar": match.details.get("avatar") if match.type == "person" else ""
+        "avatar": match.details.get("avatar") if match.type == "person" else "",
+        "latency_ms": lookup_ms,
+        "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
     })
-    
+
     return {
         "found":      True,
         "name":       match.name,
         "floor":      match.floor,
         "room":       room_name,
         "checked_in": True,
+        "latency_ms": round((time.monotonic() - t0) * 1000, 1),
     }
 
 
 @app.post("/webhook/show-event")
 async def webhook_show_event(req: ShowEventRequest):
+    t0 = time.monotonic()
     match = _directory.fuzzy_match(req.event_query)
     if match is None:
         return {"found": False}
-        
+
+    lookup_ms = round((time.monotonic() - t0) * 1000, 1)
+
     await _broadcast({
         "event": "event_details",
         "name": match.name,
@@ -320,14 +334,17 @@ async def webhook_show_event(req: ShowEventRequest):
         "organizer": match.details.get("organizer") if match.type == "event" else "",
         "description": match.description,
         "x": match.x,
-        "y": match.y
+        "y": match.y,
+        "latency_ms": lookup_ms,
+        "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
     })
-    
+
     return {
         "found":       True,
         "name":        match.name,
         "floor":       match.floor,
         "description": match.description,
+        "latency_ms":  round((time.monotonic() - t0) * 1000, 1),
     }
 
 
@@ -336,7 +353,10 @@ async def webhook_show_event(req: ShowEventRequest):
 @app.post("/webhook/web-search")
 async def webhook_web_search(req: WebSearchRequest):
     """ElevenLabs tool: Laika searches the web for anything not in the directory."""
+    t0 = time.monotonic()
     results = await firecrawl_service.search(req.query, limit=3)
+    external_ms = round((time.monotonic() - t0) * 1000, 1)
+
     if not results:
         return {"found": False, "answer": "I couldn't find anything. Try asking at the front desk."}
     # Combine top snippets into a single voice-friendly answer
@@ -344,19 +364,34 @@ async def webhook_web_search(req: WebSearchRequest):
     answer = " — ".join(parts[:2]).strip()
     if not answer:
         answer = results[0].get("url", "")
-    await _broadcast({"event": "web_search_result", "answer": answer[:120]})
-    return {"found": True, "answer": answer[:300], "results": results}
+
+    total_ms = round((time.monotonic() - t0) * 1000, 1)
+    await _broadcast({
+        "event": "web_search_result",
+        "answer": answer[:120],
+        "latency_ms": total_ms,
+        "latency_breakdown": {"lookup_ms": None, "external_ms": external_ms, "total_ms": total_ms},
+    })
+    return {"found": True, "answer": answer[:300], "results": results, "latency_ms": total_ms}
 
 
 @app.post("/webhook/show-image")
 async def webhook_show_image(req: ShowImageRequest):
     """ElevenLabs tool: show a full-screen image on the signage display."""
+    t0 = time.monotonic()
     path = _IMAGE_MAP.get(req.image_key)
     if not path:
         return {"found": False, "image_key": req.image_key}
     url = f"/static/{path}"
-    await _broadcast({"event": "show_image", "url": url, "image_key": req.image_key})
-    return {"found": True, "image_key": req.image_key, "url": url}
+    lookup_ms = round((time.monotonic() - t0) * 1000, 1)
+    await _broadcast({
+        "event": "show_image",
+        "url": url,
+        "image_key": req.image_key,
+        "latency_ms": lookup_ms,
+        "latency_breakdown": {"lookup_ms": lookup_ms, "external_ms": None, "total_ms": lookup_ms},
+    })
+    return {"found": True, "image_key": req.image_key, "url": url, "latency_ms": lookup_ms}
 
 
 @app.post("/webhook/current-schedule")
