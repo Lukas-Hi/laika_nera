@@ -13,7 +13,6 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -90,11 +89,6 @@ class WebSearchRequest(BaseModel):
 
 
 # ── Display WebSocket ─────────────────────────────────────────────────────────
-
-@app.get("/display")
-async def display_page():
-    return FileResponse(str(_FRONTEND / "display.html"))
-
 
 @app.websocket("/ws/display")
 async def display_ws(ws: WebSocket):
