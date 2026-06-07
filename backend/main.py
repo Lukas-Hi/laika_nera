@@ -19,11 +19,52 @@ from pydantic import BaseModel
 from backend import firecrawl_service
 from backend.directory import Directory, MatchResult
 from backend.go2_client import send_navigation_goal
+from backend.schedule import get_current_and_next
 from backend.yodeck import send_to_screen
 
 load_dotenv()
 
 logger = logging.getLogger(__name__)
+
+
+async def simulate_people_movement():
+    import random
+    rooms = list(_directory._rooms.keys())
+    board_member_ids = ["matheus", "judith", "jack", "santino", "lena", "sinah", "constantin"]
+    
+    while True:
+        try:
+            await asyncio.sleep(15)
+            member_id = random.choice(board_member_ids)
+            if member_id in _directory._people:
+                new_room_id = random.choice(rooms)
+                room = _directory._rooms[new_room_id]
+                _directory._people[member_id]["location"] = new_room_id
+                _directory._people[member_id]["floor"] = room["floor"]
+                
+                payload = {
+                    "event": "people_update",
+                    "people": [
+                        {
+                            "id": p_id,
+                            "name": p["name"],
+                            "role": p["title"],
+                            "type": "team",
+                            "status": f"🟢 { _directory._rooms[p['location']]['name'] }" if p["location"] in _directory._rooms else "🟢 Present",
+                            "location": _directory._rooms[p["location"]]["name"] if p["location"] in _directory._rooms else "",
+                            "roomId": p["location"],
+                            "floor": p["floor"],
+                            "avatar": p.get("avatar", "")
+                        }
+                        for p_id, p in _directory._people.items()
+                        if p_id in board_member_ids
+                    ]
+                }
+                await _broadcast(payload)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.error(f"Error in simulated movement: {e}")
 
 
 @asynccontextmanager
@@ -35,11 +76,18 @@ async def lifespan(app_: FastAPI):
             "PUBLIC_BASE_URL not set — monitor created without webhook. "
             "Set PUBLIC_BASE_URL (e.g. ngrok URL) to receive change events."
         )
-    # Run in thread pool — CLI subprocess, don't block event loop
     asyncio.get_event_loop().run_in_executor(
         None, firecrawl_service.setup_monitor, webhook_url
     )
+    
+    movement_task = asyncio.create_task(simulate_people_movement())
     yield
+    
+    movement_task.cancel()
+    try:
+        await movement_task
+    except asyncio.CancelledError:
+        pass
 
 
 app = FastAPI(title="Laika Voice Concierge", lifespan=lifespan)
@@ -86,6 +134,16 @@ class ShowEventRequest(BaseModel):
 
 class WebSearchRequest(BaseModel):
     query: str
+
+class ShowImageRequest(BaseModel):
+    image_key: str
+
+_IMAGE_MAP: dict[str, str] = {
+    "schedule_day1": "data/images/schedule_day1.webp",
+    "schedule_day2": "data/images/schedule_day2.webp",
+    "wifi":          "data/images/wifi.webp",
+    "map_full":      "data/images/map_full.webp",
+}
 
 
 # ── Display WebSocket ─────────────────────────────────────────────────────────
@@ -136,6 +194,27 @@ async def start_session():
         )
         resp.raise_for_status()
     return {"signed_url": resp.json()["signed_url"]}
+
+
+@app.get("/api/v1/people")
+async def get_people():
+    board_member_ids = {"matheus", "judith", "jack", "santino", "lena", "sinah", "constantin"}
+    people_list = []
+    for p_id, p in _directory._people.items():
+        if p_id in board_member_ids:
+            room = _directory._rooms.get(p["location"], {})
+            people_list.append({
+                "id": p_id,
+                "name": p["name"],
+                "role": p["title"],
+                "type": "team",
+                "status": f"🟢 {room.get('name', 'Present')}",
+                "location": room.get("name", ""),
+                "roomId": p["location"],
+                "floor": p["floor"],
+                "avatar": p.get("avatar", "")
+            })
+    return {"people": people_list}
 
 
 # ── Tool webhooks ─────────────────────────────────────────────────────────────
@@ -199,11 +278,26 @@ async def webhook_check_person(req: CheckPersonRequest):
     match = _directory.fuzzy_match(req.person_name)
     if match is None:
         return {"found": False}
+    
+    room_name = match.details.get("room_name") if match.type == "person" else match.description
+    
+    await _broadcast({
+        "event": "person",
+        "name": match.name,
+        "floor": match.floor,
+        "room": room_name,
+        "x": match.x,
+        "y": match.y,
+        "title": match.details.get("title") if match.type == "person" else "",
+        "checked_in": True,
+        "avatar": match.details.get("avatar") if match.type == "person" else ""
+    })
+    
     return {
         "found":      True,
         "name":       match.name,
         "floor":      match.floor,
-        "room":       match.description,
+        "room":       room_name,
         "checked_in": True,
     }
 
@@ -213,6 +307,20 @@ async def webhook_show_event(req: ShowEventRequest):
     match = _directory.fuzzy_match(req.event_query)
     if match is None:
         return {"found": False}
+        
+    await _broadcast({
+        "event": "event_details",
+        "name": match.name,
+        "floor": match.floor,
+        "room": match.details.get("room_name") if match.type == "event" else match.name,
+        "start_time": match.details.get("start_time") if match.type == "event" else "",
+        "end_time": match.details.get("end_time") if match.type == "event" else "",
+        "organizer": match.details.get("organizer") if match.type == "event" else "",
+        "description": match.description,
+        "x": match.x,
+        "y": match.y
+    })
+    
     return {
         "found":       True,
         "name":        match.name,
@@ -234,7 +342,25 @@ async def webhook_web_search(req: WebSearchRequest):
     answer = " — ".join(parts[:2]).strip()
     if not answer:
         answer = results[0].get("url", "")
+    await _broadcast({"event": "web_search_result", "answer": answer[:120]})
     return {"found": True, "answer": answer[:300], "results": results}
+
+
+@app.post("/webhook/show-image")
+async def webhook_show_image(req: ShowImageRequest):
+    """ElevenLabs tool: show a full-screen image on the signage display."""
+    path = _IMAGE_MAP.get(req.image_key)
+    if not path:
+        return {"found": False, "image_key": req.image_key}
+    url = f"/static/{path}"
+    await _broadcast({"event": "show_image", "url": url, "image_key": req.image_key})
+    return {"found": True, "image_key": req.image_key, "url": url}
+
+
+@app.post("/webhook/current-schedule")
+async def webhook_current_schedule():
+    """ElevenLabs tool: return what's happening now + what's next on the schedule."""
+    return get_current_and_next()
 
 
 # ── Firecrawl monitor webhook ─────────────────────────────────────────────────
