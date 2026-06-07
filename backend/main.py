@@ -13,7 +13,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -21,10 +21,82 @@ from backend import firecrawl_service
 from backend.directory import Directory, MatchResult
 from backend.go2_client import send_navigation_goal
 from backend.yodeck import send_to_screen
+from backend.schedule import get_current_and_next
 
 load_dotenv()
 
 logger = logging.getLogger(__name__)
+
+
+_ip_cam_url: str = os.environ.get("IP_CAM_URL", "http://10.10.42.241:4747")
+_ip_cam_status: str = "offline"
+_latest_ip_cam_frame: Optional[bytes] = None
+_latest_ip_cam_time: float = 0.0
+
+
+async def ip_camera_grab_loop():
+    global _latest_ip_cam_frame, _latest_ip_cam_time, _ip_cam_status
+    last_url = None
+    while True:
+        url = _ip_cam_url
+        if not url.endswith("/video"):
+            url = f"{url}/video"
+        last_url = url
+        logger.info(f"Connecting to IP camera MJPEG stream at {url}...")
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                async with client.stream("GET", url) as response:
+                    content_type = response.headers.get("content-type", "")
+                    if "text/html" in content_type:
+                        logger.warning("DroidCam is busy/connected to another client.")
+                        _ip_cam_status = "busy"
+                        await asyncio.sleep(1.0)
+                        continue
+
+                    if response.status_code != 200:
+                        logger.warning(f"IP camera returned status code {response.status_code}")
+                        _ip_cam_status = "offline"
+                        await asyncio.sleep(2.0)
+                        continue
+                    
+                    _ip_cam_status = "streaming"
+                    buffer = bytearray()
+                    async for chunk in response.aiter_bytes(chunk_size=8192):
+                        current_expected_url = _ip_cam_url
+                        if not current_expected_url.endswith("/video"):
+                            current_expected_url = f"{current_expected_url}/video"
+                        if current_expected_url != last_url:
+                            logger.info("IP camera URL changed, reconnecting...")
+                            break
+                            
+                        buffer.extend(chunk)
+                        
+                        while True:
+                            start_idx = buffer.find(b"\xff\xd8")
+                            if start_idx == -1:
+                                buffer.clear()
+                                break
+                            
+                            end_idx = buffer.find(b"\xff\xd9", start_idx)
+                            if end_idx == -1:
+                                if start_idx > 0:
+                                    del buffer[:start_idx]
+                                break
+                            
+                            jpeg_bytes = bytes(buffer[start_idx:end_idx + 2])
+                            _latest_ip_cam_frame = jpeg_bytes
+                            _latest_ip_cam_time = time.monotonic()
+                            _ip_cam_status = "streaming"
+                            
+                            del buffer[:end_idx + 2]
+                            await asyncio.sleep(0.01)
+                            
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning(f"IP camera stream connection error: {e}")
+            _ip_cam_status = "offline"
+            await asyncio.sleep(2.0)
 
 
 @asynccontextmanager
@@ -40,7 +112,14 @@ async def lifespan(app_: FastAPI):
     asyncio.get_event_loop().run_in_executor(
         None, firecrawl_service.setup_monitor, webhook_url
     )
+    
+    cam_task = asyncio.create_task(ip_camera_grab_loop())
     yield
+    cam_task.cancel()
+    try:
+        await cam_task
+    except asyncio.CancelledError:
+        pass
 
 
 app = FastAPI(title="Laika Voice Concierge", lifespan=lifespan)
@@ -243,6 +322,12 @@ async def webhook_web_search(req: WebSearchRequest):
     return {"found": True, "answer": answer[:300], "results": results}
 
 
+@app.post("/webhook/current-schedule")
+async def webhook_current_schedule():
+    """ElevenLabs tool: return what's happening now + what's next on the schedule."""
+    return get_current_and_next()
+
+
 # ── Firecrawl monitor webhook ─────────────────────────────────────────────────
 
 @app.post("/webhook/firecrawl-monitor")
@@ -366,3 +451,84 @@ async def get_monitor_status():
             "https://wild-thrill-770.notion.site/Activities-Experience-Area-a2a048d2febc830589148134d56a7335",
         ],
     }
+
+
+class CamUrlRequest(BaseModel):
+    url: str
+
+
+@app.post("/dog/cam-url")
+async def set_cam_url(req: CamUrlRequest):
+    global _ip_cam_url
+    _ip_cam_url = req.url.rstrip("/")
+    return {"ok": True, "url": _ip_cam_url}
+
+
+@app.get("/dog/cam-url")
+async def get_cam_url():
+    return {"url": _ip_cam_url}
+
+
+@app.get("/dog/cam-frame.jpg")
+async def dog_cam_frame():
+    """Get the latest frame from the IP camera."""
+    if _latest_ip_cam_frame is not None and (time.monotonic() - _latest_ip_cam_time) < 3.0:
+        return Response(content=_latest_ip_cam_frame, media_type="image/jpeg",
+                        headers={"Cache-Control": "no-store"})
+    return Response(status_code=503)
+
+
+@app.get("/dog/cam-stream")
+async def dog_cam_stream(request: Request, max_frames: Optional[int] = None):
+    """Stream live video from the IP camera using multipart/x-mixed-replace."""
+    async def mjpeg_generator():
+        boundary = b"frame"
+        frames_sent = 0
+        while True:
+            if await request.is_disconnected():
+                logger.info("Client disconnected from /dog/cam-stream")
+                break
+            if max_frames is not None and frames_sent >= max_frames:
+                break
+                
+            frame = None
+            if _latest_ip_cam_frame is not None and (time.monotonic() - _latest_ip_cam_time) < 3.0:
+                frame = _latest_ip_cam_frame
+                
+            if frame is not None:
+                yield (
+                    b"--" + boundary + b"\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n"
+                    + frame + b"\r\n"
+                )
+                frames_sent += 1
+                await asyncio.sleep(0.05)
+            else:
+                await asyncio.sleep(0.2)
+                
+    return StreamingResponse(
+        mjpeg_generator(),
+        media_type="multipart/x-mixed-replace; boundary=frame"
+    )
+
+
+@app.get("/dog/cam-status")
+async def get_cam_status():
+    return {"status": _ip_cam_status}
+
+
+@app.post("/dog/cam-override")
+async def post_cam_override():
+    base_url = _ip_cam_url
+    if base_url.endswith("/video"):
+        base_url = base_url[:-6]
+    base_url = base_url.rstrip("/")
+    override_url = f"{base_url}/override"
+    logger.info(f"Manual override requested, sending GET to: {override_url}")
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(override_url)
+            return {"ok": True, "status_code": resp.status_code, "body_snippet": resp.text[:100]}
+    except Exception as e:
+        logger.warning(f"Manual override failed: {e}")
+        return {"ok": False, "error": str(e)}

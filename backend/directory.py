@@ -37,6 +37,11 @@ class Directory:
         if q in self._aliases:
             return self._resolve(self._aliases[q])
 
+        alias_keys = list(self._aliases.keys())
+        hit = process.extractOne(q, alias_keys, scorer=fuzz.WRatio)
+        if hit and hit[1] >= 80:
+            return self._resolve(self._aliases[hit[0]])
+
         names = [n for n, _ in self._room_names]
         hit = process.extractOne(query, names, scorer=fuzz.WRatio)
         if hit and hit[1] >= self._thresholds["room_name"]:

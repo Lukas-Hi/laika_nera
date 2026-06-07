@@ -287,6 +287,7 @@ ElevenLabs  ──POST /webhook/navigate──►  FastAPI  ──► fuzzy matc
 | `register_guest` | `POST /webhook/register-guest` | `registered`, `suggested_destination` |
 | `check_person` | `POST /webhook/check-person` | `found`, `name`, `floor`, `room` |
 | `show_event` | `POST /webhook/show-event` | `found`, `name`, `floor`, `description` |
+| `current_schedule` | `POST /webhook/current-schedule` | `current[]`, `next`, `status`, `server_time` |
 
 ### Deployment
 
@@ -445,3 +446,89 @@ Only upgrade if:
 - Analytics and monitoring built-in
 
 ✅ **This architecture is simpler AND more capable than the old one.**
+
+---
+
+## ElevenLabs Conversational AI Agent: Current Configuration & Future Enhancements
+
+We have analyzed our current implementation of the ElevenLabs Conversational AI Agent for **Laika** (our dog concierge at HOIV Vienna) and identified opportunities to optimize and enhance the system across **Agent Behavior**, **Knowledge Base**, **Tools**, and **Personalization** in alignment with official ElevenLabs documentation.
+
+### 1. Current Configuration Overview
+
+The current agent is implemented using a hybrid architecture split between a local Python backend and a client-side web interface:
+
+*   **Agent Persona & System Prompt (`backend/agent_prompt.py`)**:
+    *   **Accent/Persona**: Laika is defined as a friendly, high-energy dog concierge with a soft Russian warmth (using Russian terms like *"Dobro pozhalovat!"*, *"Poshli!"*, and *"Tak tochno!"*).
+    *   **Format constraints**: Strictly limited to a maximum of 15 words per response.
+    *   **Vocal Delivery**: Response prefixing via exactly one voice emotion tag (e.g., `[excited]`, `[sighs]`, `[laughs]`, or `[whispers]`) to control tone.
+    *   **Intent/Rule Handling**: Hard rules prohibiting the narration of tool calls (e.g., no "let me look that up") and restricting discussion strictly to HOIV Vienna topics.
+*   **Knowledge Base (`backend/knowledge/laika_kb.md`)**:
+    *   **Format**: A unified Markdown document containing START Hack Vienna 2026 scheduling, emergency info, color-coded wristbands, sponsor details, activities, sleeping/rest areas, and START Vienna organization boards.
+    *   **Sync Pipeline (`backend/sync_agent.py`)**: Checks for updates to the local Markdown file, creates/patches the remote document via ElevenLabs `/v1/convai/knowledge-base` endpoints, and associates it with the agent using `usage_mode: "auto"`.
+*   **Tools Map (`backend/main.py`)**:
+    *   Laika utilizes ElevenLabs-orchestrated server-side webhooks pointing to our FastAPI backend:
+        *   `navigate_to` (`/webhook/navigate`): Decodes destinations using `rapidfuzz` and updates the signage screen.
+        *   `register_guest` (`/webhook/register-guest`): Saves new guest data in an in-memory dictionary.
+        *   `check_person` (`/webhook/check-person`): Locates mentors or staff members.
+        *   `show_event` (`/webhook/show-event`): Details specific sessions.
+        *   `web_search` (`/webhook/web-search`): Fallback for external information requests.
+        *   `current_schedule` (`/webhook/current-schedule`): Real-time event updates using the system clock.
+*   **Personalization (`frontend/index.html`)**:
+    *   A custom WebSocket connection (`ws = new WebSocket(signedUrl)`) is used.
+    *   During the connection handshake, `conversation_initiation_client_data` is sent with a `dynamic_variables` payload containing `guest_name`, `visitor_type`, and `visitor_type_key`.
+    *   If a guest name is injected, the system prompt uses conditional instructions:
+        *   *New Guest (empty name)*: Greeting, name request, intake phase, and registration webhook trigger.
+        *   *Returning Guest (name present)*: Friendly welcome back, intake bypass, and custom track recommendation.
+
+---
+
+### 2. Recommended Improvement Areas
+
+#### A. Agent Behavior & Conversation Flow
+1.  **Turn-Taking Eagerness**:
+    *   *Mechanism*: Configure turn-taking latency and eagerness dynamically.
+    *   *Improvement*: Currently, the default Normal eagerness might cause premature interruptions in noisy hackathon spaces or during spelling/intake. Adjusting this dynamically or setting it to **Patient** during intake (or when extracting name/email) ensures the user is not cut off, while reverting to **Eager** for short Q&A blocks ensures snappy feedback.
+2.  **Voice Activity Detection (VAD) & Silence Timeout**:
+    *   *Mechanism*: ElevenLabs allows tuning silence timeouts (1 to 30 seconds).
+    *   *Improvement*: At a loud event like START Hack, noise filters are critical. Increase the speech-to-silence timeout threshold to prevent ambient noise or brief thinking pauses from triggering premature agent turns.
+3.  **Soft Timeout & Filler Sounds**:
+    *   *Mechanism*: ElevenLabs supports playing custom filler/background audio when LLM latency exceeds a threshold (`soft_timeout`).
+    *   *Improvement*: We can configure custom filler sounds matching Laika's persona—such as a soft dog sniff, pant, or a quiet *"Hmm, da..."*—to fill the latency gap during database queries or complex webhook computations, rather than silence.
+
+#### B. Knowledge Base Optimization
+1.  **Modular Document Structuring**:
+    *   *Mechanism*: ElevenLabs chunking works best on highly organized markdown.
+    *   *Improvement*: Instead of compiling a single long knowledge file (`laika_kb.md`), split the KB into modular, smaller documents (e.g., `schedule.md`, `rules.md`, `sponsors.md`).
+2.  **Semantic Headings & Metadata**:
+    *   *Improvement*: Group schedules and wristband mappings under clear semantic headings (`#`, `##`, `###`) and explicitly add context markers (e.g. metadata tables) so ElevenLabs' internal chunker preserves structural alignment and avoids mixing unrelated days or track details.
+
+#### C. Tool Integration Enhancements
+1.  **Client-Side Tools Protocol**:
+    *   *Mechanism*: Rather than executing server webhooks, register client-side tools directly inside the frontend code over the raw WebSocket channel.
+    *   *Improvement*: ElevenLabs sends `type: "client_tool_call"` containing `tool_name`, `tool_call_id`, and `parameters`. The client executes the function locally (e.g., drawing on the canvas, changing map tabs, or vibrating) and responds with `type: "client_tool_result"`. This cuts out the FastAPI round-trip completely, reducing latency by **150ms–300ms** and eliminating local tunneling dependencies for interface updates.
+2.  **Tool Call Processing Sounds**:
+    *   *Mechanism*: Configured in the ElevenLabs tool dashboard.
+    *   *Improvement*: Attach an interactive audio tag (like a digital click, typing sounds, or dog rustling) that plays automatically while the webhook is processing.
+3.  **Dynamic Variable Assignment**:
+    *   *Mechanism*: Map tool output fields to session variables.
+    *   *Improvement*: Define path mappings on tool responses (e.g., mapping `found` or `room` fields from `check_person` response directly to custom session variables like `{{last_queried_room}}`). The agent can reference these in subsequent conversational turns without repeating logic.
+
+#### D. Personalization & Contextual Awareness
+1.  **System Variables Usage**:
+    *   *Mechanism*: ElevenLabs provides built-in read-only system variables:
+        *   `system__time`: The current time.
+        *   `system__agent_turns`: Count of conversation turns.
+        *   `system__conversation_history`: Active transcript history.
+    *   *Improvement*: Reference `system__time` in the prompt instructions to give time-aware recommendations (e.g., if it is Saturday night, suggest checking out the VR simulator; if it is Sunday afternoon, remind them that the code freeze is coming up).
+2.  **Client-Driven Contextual Updates**:
+    *   *Mechanism*: Sending `type: "contextual_update"` messages from client to server.
+    *   *Improvement*: When a user physically interacts with the signage screen (e.g., clicks a floor tab or views a sponsor detail), the frontend can send a contextual update:
+        ```json
+        {
+          "type": "contextual_update",
+          "text": "User clicked on Floor 4 Robotics area map"
+        }
+        ```
+        This feeds the user's active UI actions directly into the agent's context without interrupting the current speech flow, enabling conversational responses like *"Ah, you are looking at Floor 4! That's where Gabriel runs the Robotics makerspace!"*
+3.  **Persistent Returning Guest Identification**:
+    *   *Improvement*: Read visitor name/type from the browser's local storage or leverage a facial check-in camera prior to connection initiation. Pass this data as `dynamic_variables` in the initiation payload. This immediately routes Laika into the **Returning Guest** flow on page load, providing an instantly personalized greeting.

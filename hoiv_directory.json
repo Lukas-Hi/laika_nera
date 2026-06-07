@@ -441,6 +441,69 @@
       "floor": 4,
       "location": "4f-pitch-stage",
       "bio": "Jury member, founder of Gastro Exclusive and Sigma²"
+    },
+    {
+      "id": "matheus",
+      "name": "Matheus Verweijen",
+      "title": "President",
+      "location": "5f-board-room",
+      "floor": 5,
+      "bio": "President of START Vienna, responsible for managing the club in Vienna.",
+      "avatar": "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b695e0d7f56482729f11_Untitled%20design-9.avif"
+    },
+    {
+      "id": "judith",
+      "name": "Judith Leonhard",
+      "title": "Vice President",
+      "location": "3f-coworking-a",
+      "floor": 3,
+      "bio": "Vice President of the Vienna START chapter, co-leading the student club.",
+      "avatar": "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6a0217779ca6bc4b341_Untitled%20design-10.avif"
+    },
+    {
+      "id": "jack",
+      "name": "Jack Northwood",
+      "title": "Head of Finance & Operations",
+      "location": "5f-private-office-1",
+      "floor": 5,
+      "bio": "Head of Finance & Operations of START Vienna, responsible for finances and operations.",
+      "avatar": "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6ad29c133d881aecf81_Untitled%20design-11.avif"
+    },
+    {
+      "id": "santino",
+      "name": "Santino Schrader",
+      "title": "Head of People",
+      "location": "2f-lounge",
+      "floor": 2,
+      "bio": "Head of People of START Vienna, responsible for recruiting and culture.",
+      "avatar": "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6b9030b4da61eccbbd6_Untitled%20design-13.avif"
+    },
+    {
+      "id": "lena",
+      "name": "Lena Krutzler",
+      "title": "Head of Marketing",
+      "location": "2f-cafe",
+      "floor": 2,
+      "bio": "Head of Marketing of START Vienna, leading advertising and social media.",
+      "avatar": "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6c44872d03160bd2c83_Untitled%20design-14.avif"
+    },
+    {
+      "id": "sinah",
+      "name": "Sinah Lange",
+      "title": "Head of Events",
+      "location": "4f-pitch-stage",
+      "floor": 4,
+      "bio": "Head of Events of START Vienna, organizing workshops and speaker panels.",
+      "avatar": "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6cd9e982a005aefb74d_Untitled%20design-15.avif"
+    },
+    {
+      "id": "constantin",
+      "name": "Constantin Ahlgrimm-Siess",
+      "title": "Head of Partnerships",
+      "location": "4f-networking",
+      "floor": 4,
+      "bio": "Head of Partnerships, building connections with the Vienna startup ecosystem.",
+      "avatar": "https://cdn.prod.website-files.com/674d716a1272f3eb6714976a/69c3b6d5b8162da4bb6dfa74_Untitled%20design-12.avif"
     }
   ],
   "events": [
@@ -738,6 +801,21 @@
     "linda": "linda",
     "linda lorenzini": "linda",
     "judges": "4f-pitch-stage",
-    "judge": "4f-pitch-stage"
+    "judge": "4f-pitch-stage",
+    "matheus": "matheus",
+    "matheus verweijen": "matheus",
+    "judith": "judith",
+    "judith leonhard": "judith",
+    "jack": "jack",
+    "jack northwood": "jack",
+    "santino": "santino",
+    "santino schrader": "santino",
+    "lena": "lena",
+    "lena krutzler": "lena",
+    "sinah": "sinah",
+    "sinah lange": "sinah",
+    "constantin": "constantin",
+    "constantin ahlgrimm-siess": "constantin",
+    "constantin ahlgrimm": "constantin"
   }
 }

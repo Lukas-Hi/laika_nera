@@ -1329,7 +1329,21 @@ let lidarWalls = [];
 let robotTrajectory = [];
 
 async function loadLidarData() {
-  // LiDAR data pending replacement — stub until new scan is provided
+  try {
+    const resWalls = await fetch("data/lidar_walls.json");
+    if (resWalls.ok) {
+      const data = await resWalls.json();
+      lidarWalls = data.points || [];
+      console.log(`Loaded ${lidarWalls.length} LiDAR wall points.`);
+    }
+    const resTraj = await fetch("data/robot_trajectory.json");
+    if (resTraj.ok) {
+      robotTrajectory = await resTraj.json();
+      console.log(`Loaded ${robotTrajectory.length} trajectory points.`);
+    }
+  } catch (err) {
+    console.error("Error loading LiDAR or trajectory data:", err);
+  }
 }
 
 function toSvgCoords(x, y) {
@@ -3153,5 +3167,146 @@ function getRoomIcon(type) {
     </div>
   </div>
 </div>
+
+<!-- Dog stand-in camera PiP — signage-only -->
+<div id="dogPip" class="signage-view" style="
+  position:fixed; right:24px; bottom:24px; width:200px; height:150px;
+  border:2px solid rgba(250,151,64,0.35); border-radius:12px; overflow:hidden;
+  background:#000; box-shadow:0 8px 24px rgba(0,0,0,0.5); z-index:1000;">
+  <img id="dogPipImg" alt="dog camera"
+       style="width:100%; height:100%; object-fit:cover;"
+       src="/dog/cam-stream">
+  <div style="position:absolute; left:8px; top:6px; color:#fa9740;
+              font:600 11px 'Plus Jakarta Sans',sans-serif; letter-spacing:0.5px;">
+    LAIKA · LIVE
+  </div>
+  <!-- Edit camera URL button -->
+  <button id="pipEditBtn" onclick="openPipSettings(event)" title="Edit camera URL"
+    style="position:absolute; right:6px; top:4px; background:rgba(0,0,0,0.45);
+           border:1px solid rgba(250,151,64,0.3); border-radius:6px; color:#fa9740;
+           font-size:11px; cursor:pointer; padding:2px 6px; line-height:1.4;">✎</button>
+  <!-- Busy overlay -->
+  <div id="pipBusyOverlay" style="display:none; position:absolute; inset:0;
+       background:rgba(20,20,22,0.95); padding:10px; box-sizing:border-box;
+       flex-direction:column; gap:8px; align-items:center; justify-content:center; text-align:center; z-index: 5;">
+    <div style="color:#f43f5e; font-weight:600; font-size:10px; font-family:'Plus Jakarta Sans',sans-serif; line-height:1.3;">DroidCam is connected to another client.</div>
+    <button id="pipOverrideBtn" onclick="triggerOverride(event)" style="background:#e11d48;
+      border:none; border-radius:6px; color:white; font:600 11px 'Plus Jakarta Sans',sans-serif; cursor:pointer; padding:6px 10px;
+      box-shadow:0 2px 8px rgba(225,29,72,0.3); transition:background 0.2s;">
+      Take Over
+    </button>
+  </div>
+  
+  <!-- Offline overlay -->
+  <div id="pipOfflineOverlay" style="display:none; position:absolute; inset:0;
+       background:rgba(20,20,22,0.85); padding:10px; box-sizing:border-box;
+       flex-direction:column; gap:4px; align-items:center; justify-content:center; text-align:center; z-index: 4; pointer-events: none;">
+    <div style="color:#64748b; font-size:16px;">🚫</div>
+    <div style="color:#64748b; font-weight:500; font-size:9px; font-family:'Plus Jakarta Sans',sans-serif; text-transform:uppercase; letter-spacing:0.5px;">Camera Offline</div>
+  </div>
+
+  <!-- Settings panel -->
+  <div id="pipSettings" style="display:none; position:absolute; inset:0;
+       background:rgba(7,9,14,0.93); padding:10px; box-sizing:border-box;
+       flex-direction:column; gap:8px; align-items:stretch; justify-content:center;">
+    <div style="color:#fa9740; font:700 10px monospace; letter-spacing:1px; text-transform:uppercase;">Camera URL</div>
+    <input id="pipUrlInput" type="text" placeholder="http://10.10.42.241:4747"
+      style="background:rgba(255,255,255,0.05); border:1px solid rgba(250,151,64,0.3);
+             border-radius:6px; color:#f8fafc; font:12px monospace; padding:5px 8px;
+             outline:none; width:100%; box-sizing:border-box;">
+    <div style="display:flex; gap:6px;">
+      <button onclick="savePipUrl()" style="flex:1; background:rgba(250,151,64,0.15);
+        border:1px solid rgba(250,151,64,0.4); border-radius:6px; color:#fa9740;
+        font:600 11px sans-serif; cursor:pointer; padding:5px;">Save</button>
+      <button onclick="closePipSettings()" style="flex:1; background:rgba(255,255,255,0.05);
+        border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#64748b;
+        font:600 11px sans-serif; cursor:pointer; padding:5px;">Cancel</button>
+    </div>
+  </div>
+</div>
+<script>
+(function initDogCam(){
+  const DEFAULT = 'http://10.10.42.241:4747';
+  const LS_KEY  = 'laika_cam_base_url';
+  const img     = document.getElementById('dogPipImg');
+
+  function connectStream() {
+    img.src = '/dog/cam-stream?b=' + Date.now();
+  }
+  img.onerror = () => {
+    setTimeout(connectStream, 1000);
+  };
+  connectStream();
+
+  function pollStatus() {
+    fetch('/dog/cam-status')
+      .then(r => r.json())
+      .then(d => {
+        const busy = document.getElementById('pipBusyOverlay');
+        const offline = document.getElementById('pipOfflineOverlay');
+        if (d.status === 'busy') {
+          busy.style.display = 'flex';
+          offline.style.display = 'none';
+        } else if (d.status === 'offline') {
+          busy.style.display = 'none';
+          offline.style.display = 'flex';
+        } else {
+          busy.style.display = 'none';
+          offline.style.display = 'none';
+        }
+      })
+      .catch(() => {});
+  }
+  setInterval(pollStatus, 1500);
+  pollStatus();
+
+  window.triggerOverride = function(e) {
+    if (e) e.stopPropagation();
+    const btn = document.getElementById('pipOverrideBtn');
+    btn.disabled = true;
+    btn.textContent = 'Taking over...';
+    fetch('/dog/cam-override', { method: 'POST' })
+      .then(r => r.json())
+      .then(() => {
+        btn.disabled = false;
+        btn.textContent = 'Take Over';
+        connectStream();
+        pollStatus();
+      })
+      .catch(() => {
+        btn.disabled = false;
+        btn.textContent = 'Take Over';
+      });
+  };
+
+  // Load current cam URL from backend on init
+  fetch('/dog/cam-url').then(r => r.json()).then(d => {
+    localStorage.setItem(LS_KEY, d.url);
+  }).catch(() => {});
+
+  window.openPipSettings = function(e) {
+    e.stopPropagation();
+    const panel = document.getElementById('pipSettings');
+    document.getElementById('pipUrlInput').value =
+      localStorage.getItem(LS_KEY) || DEFAULT;
+    panel.style.display = 'flex';
+  };
+  window.closePipSettings = function() {
+    document.getElementById('pipSettings').style.display = 'none';
+  };
+  window.savePipUrl = function() {
+    const val = document.getElementById('pipUrlInput').value.trim().replace(/\/$/, '');
+    const url  = val || DEFAULT;
+    localStorage.setItem(LS_KEY, url);
+    // Push to backend so proxy uses new address
+    fetch('/dog/cam-url', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url})
+    });
+    closePipSettings();
+  };
+})();
+</script>
 </body>
 </html>

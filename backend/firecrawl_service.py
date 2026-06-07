@@ -51,24 +51,31 @@ async def scrape(url: str) -> str:
         return ""
 
 
-async def search(query: str, limit: int = 5) -> list[dict]:
-    """Web search → list of {url, title, description}. Returns [] if unavailable."""
+async def search(query: str, limit: int = 5, timeout_s: float = 4.0) -> list[dict]:
+    """Web search → list of {url, title, description}. Returns [] if unavailable
+    or if the upstream call exceeds ``timeout_s`` (default 4s)."""
     if not available():
         return []
     try:
         app = _get_app()
         loop = asyncio.get_event_loop()
-        result = await loop.run_in_executor(
-            None, lambda: app.search(query, limit=limit)
+        result = await asyncio.wait_for(
+            loop.run_in_executor(None, lambda: app.search(query, limit=limit)),
+            timeout=timeout_s,
         )
-        # Handle list or SearchResponse object
+        # Firecrawl ≥2.x returns SearchResponse{data: SearchData{web, news, images}}
+        data = getattr(result, "data", result)
         items: list = []
-        if isinstance(result, list):
-            items = result
-        elif hasattr(result, "data"):
-            items = list(result.data)
-        elif isinstance(result, dict):
-            items = result.get("data", [])
+        for bucket in ("web", "news", "images"):
+            v = getattr(data, bucket, None) if not isinstance(data, dict) else data.get(bucket)
+            if v:
+                items.extend(v)
+        # Fallback for older SDK shapes
+        if not items:
+            if isinstance(result, list):
+                items = result
+            elif isinstance(result, dict):
+                items = result.get("data", []) or []
         return [_normalise(r) for r in items[:limit]]
     except Exception as e:
         logger.error("Firecrawl search failed '%s': %s", query, e)

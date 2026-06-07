@@ -11,6 +11,7 @@ node_modules/
 *.pdf
 *.jsonl
 backend/.monitor_id
+backend/knowledge/.kb_doc_id
 backend/__pycache__/
 tests/__pycache__/
 .firecrawl/
