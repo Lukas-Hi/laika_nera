@@ -3973,5 +3973,30 @@ function getRoomIcon(type) {
   <h2 style="font-size: 1.5rem; margin: 0 0 8px 0; color: var(--accent-color);">Rotate Your Device</h2>
   <p>For the best digital signage display experience, please rotate your device to landscape mode.</p>
 </div>
+
+<!-- Dog stand-in camera PiP (Task 2) — signage-only -->
+<div id="dogPip" class="signage-view" style="
+  position:fixed; right:24px; bottom:24px; width:200px; height:150px;
+  border:2px solid rgba(250,151,64,0.35); border-radius:12px; overflow:hidden;
+  background:#000; box-shadow:0 8px 24px rgba(0,0,0,0.5); z-index:1000;">
+  <img id="dogPipImg" alt="dog camera"
+       style="width:100%; height:100%; object-fit:cover;"
+       src="/dog/latest.jpg">
+  <div style="position:absolute; left:8px; top:6px; color:#fa9740;
+              font:600 11px 'Plus Jakarta Sans',sans-serif; letter-spacing:0.5px;">
+    LAIKA · LIVE
+  </div>
+</div>
+<script>
+  (function pollDogCam(){
+    if (!document.body.classList.contains('view-signage')) return;
+    const img = document.getElementById('dogPipImg');
+    let bust = 0;
+    setInterval(() => {
+      bust = (bust + 1) % 100000;
+      img.src = '/dog/latest.jpg?b=' + bust;
+    }, 200);
+  })();
+</script>
 </body>
 </html>

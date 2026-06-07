@@ -81,15 +81,29 @@ async def lifespan(app_: FastAPI):
     asyncio.get_event_loop().run_in_executor(
         None, firecrawl_service.setup_monitor, webhook_url
     )
-    
+
+    global _dog_camera
+    if os.environ.get("DOG_CAMERA_ENABLED", "1") == "1":
+        try:
+            from backend.dog_camera import from_env as _dog_camera_from_env
+            _dog_camera = _dog_camera_from_env()
+            _dog_camera.start()
+            logger.info("dog_camera started (device %s)", _dog_camera._idx)
+        except Exception as e:
+            logger.warning("dog_camera failed to start: %s", e)
+            _dog_camera = None
+
     movement_task = asyncio.create_task(simulate_people_movement())
     yield
-    
+
     movement_task.cancel()
     try:
         await movement_task
     except asyncio.CancelledError:
         pass
+
+    if _dog_camera is not None:
+        _dog_camera.stop()
 
 
 app = FastAPI(title="Laika Voice Concierge", lifespan=lifespan)
@@ -182,9 +196,32 @@ async def _broadcast(payload: dict) -> None:
             _ws_clients.remove(ws)
 
 
-# ── Dog stand-in (phone IMU) ──────────────────────────────────────────────────
+# ── Dog stand-in (phone IMU + camera) ─────────────────────────────────────────
 
+from fastapi.responses import Response
 from backend.dog_state import state as _dog_state
+from backend.dog_camera import DogCamera
+
+
+_dog_camera: Optional["DogCamera"] = None
+
+
+@app.get("/dog/latest.jpg")
+async def dog_latest_jpg():
+    if _dog_camera is None:
+        return Response(status_code=503)
+    jpg = _dog_camera.latest_jpeg()
+    if jpg is None:
+        return Response(status_code=503)
+    return Response(content=jpg, media_type="image/jpeg",
+                    headers={"Cache-Control": "no-store"})
+
+
+@app.get("/dog/health")
+async def dog_health():
+    if _dog_camera is None:
+        return {"ok": False, "last_frame_age_ms": -1, "reason": "camera not started"}
+    return _dog_camera.health()
 
 
 @app.websocket("/ws/dog/imu")
