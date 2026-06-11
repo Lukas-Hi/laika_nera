@@ -376,7 +376,7 @@ The only use case where you'd keep Whisper separate is if you needed STT without
 backend/
 ├─ main.py          — FastAPI app, webhook endpoints, WS broadcast
 ├─ directory.py     — Directory class, rapidfuzz matching
-├─ agent_prompt.py  — Laika system prompt (Russian accent, HOIV persona)
+├─ agent_prompt.py  — Laika system prompt (friendly German male voice, HOIV persona)
 ├─ go2_client.py    — Foxglove WS navigation goal (stub when GO2_WS_URL unset)
 ├─ yodeck.py        — Yodeck screen update
 └─ firecrawl_service.py — Web search + Firecrawl monitor
@@ -458,7 +458,7 @@ We have analyzed our current implementation of the ElevenLabs Conversational AI 
 The current agent is implemented using a hybrid architecture split between a local Python backend and a client-side web interface:
 
 *   **Agent Persona & System Prompt (`backend/agent_prompt.py`)**:
-    *   **Accent/Persona**: Laika is defined as a friendly, high-energy dog concierge with a soft Russian warmth (using Russian terms like *"Dobro pozhalovat!"*, *"Poshli!"*, and *"Tak tochno!"*).
+    *   **Accent/Persona**: A friendly German male voice, aged 40–50, speaking clear Standard German with no strong regional accent. Sounds like a professional film dubbing actor—warm, confident, trustworthy, and subtly charismatic. Calm speaking pace, clear articulation, natural intonation. Embodies a welcoming host with a modern, innovative, premium character. Avoids radio-announcer delivery, commercial advertising tones, or artificial enthusiasm. Feels like the reception voice of an exclusive innovation hub.
     *   **Format constraints**: Strictly limited to a maximum of 15 words per response.
     *   **Vocal Delivery**: Response prefixing via exactly one voice emotion tag (e.g., `[excited]`, `[sighs]`, `[laughs]`, or `[whispers]`) to control tone.
     *   **Intent/Rule Handling**: Hard rules prohibiting the narration of tool calls (e.g., no "let me look that up") and restricting discussion strictly to HOIV Vienna topics.
